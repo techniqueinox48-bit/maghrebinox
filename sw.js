@@ -1,4 +1,4 @@
-const CACHE = 'maghreb-inox-v3';
+const CACHE = 'maghreb-inox-v4';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -14,9 +14,8 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  const url = e.request.url;
-  // Never cache Supabase API requests (always live over internet)
-  if (e.request.method !== 'GET' || url.includes('/rest/v1/') || url.includes('supabase.co')) return;
+  const u = e.request.url;
+  if (e.request.method !== 'GET' || u.includes('supabase.co') || u.includes('script.google.com') || u.includes('googleusercontent.com') || u.includes('docs.google.com')) return;
   e.respondWith(
     fetch(e.request)
       .then(res => {
