@@ -69,7 +69,8 @@ const PERMS=[
   ['pdr','Gérer Pièces de Rechange','Entrée, sortie, ajout & édition des pièces PDR','wrench'],
   ['cmd','Suivi des Commandes (BL)','Créer & modifier les commandes clients / BL','truck'],
   ['pro','Facture Proforma & Devis','Éditer Factures Proforma, clients & tarifs','tag'],
-  ['decl','Déclarer la Production','Soumettre des rapports & demandes depuis l\'atelier','plus'],
+  ['of','Ordres de Fabrication (OF)','Créer & envoyer des OF aux opérateurs et machines','clip'],
+  ['decl','Produire & Rapports OF','Exécuter les OF, demander MP & envoyer rapports','plus'],
   ['mac','Piloter les Machines','Basculer l\'état Marche / Arrêt des lignes','factory'],
   ['exp','Export & Synchro Cloud','Export CSV, config Supabase & Google Sheets','cloud'],
   ['qr','Caméra, QR Code & Impression','Scanner, générer & imprimer les étiquettes QR','qr'],
@@ -81,7 +82,7 @@ const ROLE_LBL={adm:'Direction / Admin',com:'Commercial',ach:'Acheteur',mag:'Mag
 const getPerms=u=>!u?[]:u.r=='adm'?[...ALL_P]:(Array.isArray(u.perms)?u.perms:(ROLE_P[u.r]||[]));
 const can=p=>!!(S.u&&(S.u.r=='adm'||getPerms(S.u).includes(p)));
 const hasCustom=u=>u.r!='adm'&&Array.isArray(u.perms)&&JSON.stringify([...u.perms].sort())!==JSON.stringify([...(ROLE_P[u.r]||[])].sort());
-const K='mi_cloud_v6',CK='mi_sb_cfg',GK='mi_gs_cfg',KEYS=['bob','tub','tpol','tol','tnc','bref','cmd','con','pdr','out','hul','mac','rep','val','log','usr'],FM={R:'Rond',C:'Carré',T:'Rectangulaire'};
+const K='mi_cloud_v6',CK='mi_sb_cfg',GK='mi_gs_cfg',KEYS=['bob','tub','tpol','tol','tnc','bref','cmd','con','pdr','out','hul','of','mac','rep','val','log','usr'],FM={R:'Rond',C:'Carré',T:'Rectangulaire'};
 const $=i=>document.getElementById(i),fN=(n,d=0)=>Number(n||0).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}),E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),tm=()=>new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),imOf=(f,m)=>m=='797'?IMG.bob:m=='311'?IMG.tole:f=='Rond'||f=='R'?IMG.rond:IMG.rect;
 const toNum=v=>{if(typeof v=='number')return isFinite(v)?v:0;const s=String(v??'').replace(/\u00a0/g,'').replace(/kg|mm|pcs|F/gi,'').replace(/\s+/g,'').replace(',','.');const m=s.match(/-?\d+(\.\d+)?/);return m?parseFloat(m[0]):NaN};
 const nNu=v=>String(v??'').toUpperCase().replace(/[^0-9A-Z]/g,'').replace('304L','304').replace('316L','316');
@@ -90,9 +91,9 @@ const guessF=d=>{const s=nDim(d);if(!s.includes('x'))return'R';const p=s.split('
 const mkRef=(nu,d,ep,s)=>{const n=nNu(nu)||'304',fc=guessF(d),dm=nDim(d),sc=String(s||'N').toUpperCase().startsWith('B')?'B':'N';return`IN${n}-${fc}-${dm}-E${String(ep).replace('.','')}-${sc}`};
 const roleMeta=r=>({com:{ic:'truck',cl:'gn',name:'Commercial',space:'Espace Commercial & Ventes'},ach:{ic:'tag',cl:'bl',name:'Acheteur',space:'Espace Achats & Appro.'},mag:{ic:'box',cl:'bl',name:'Magasinier',space:'Espace Magasin & Stocks'},cq:{ic:'shield',cl:'rd',name:'Contrôleur Qualité',space:'Espace Contrôle Qualité'},adm:{ic:'crown',cl:'vi',name:'Direction / Admin',space:'Direction — Accès Complet'},op:{ic:'factory',cl:'gn',name:'Opérateur Production',space:'Espace Production'},cust:{ic:'users',cl:'sv',name:'Personnalisé',space:'Espace Personnalisé'}}[r]||{ic:'users',cl:'sv',name:'Utilisateur',space:'Espace Travail'});
 const catOfSS=ss=>(ss=='bob'||ss=='bref')?'mp':(ss=='con')?'con':(ss=='pdr')?'pdr':(ss=='out')?'out':(ss=='hul')?'hul':'pf';
-const mk=()=>({th:'dark',u:null,tab:'acc',admV:'dir',stkCat:'mp',ss:'bob',ps:'mac',sq:'',sf:'ALL',rq:'',rm:'ALL',wm:'R',wD:'7.93',wP:'',wCur:'DA',wTva:'19',wl:[],ts:{},dirty:[],gsQ:[],gsLast:'',usr:structuredClone(U0),bob:B0.map(x=>({c:x[0],num:x[1],kg:x[2],ep:x[3],l:x[4],nf:x[5],nu:x[5].includes('430')?'430':'304',m:x[6],de:x[7],di:508,ap:/apiram/i.test(x[1])})),tub:T0.map((x,i)=>({id:i+1,nu:String(x[0]),f:FM[x[1]],fc:x[1],d:x[2],ep:x[3],q:x[4],s:x[5]=='B'?'blanc':'noir',pu:x[6],obs:'',ref:`IN${x[0]}-${x[1]}-${x[2].replace(/Ø |×/g,v=>v=='×'?'x':'')}-E${String(x[3]).replace('.','')}-${x[5]}`})),tpol:structuredClone(TPOL0),tol:structuredClone(TOL0),tnc:[],bref:[],cmd:[],con:structuredClone(CON0),pdr:structuredClone(PDR0),out:structuredClone(OUT0),hul:structuredClone(HUL0),mac:structuredClone(MAC0),rep:R0.map((x,i)=>({id:i+1,d1:'20'+x[0],d2:'20'+x[1],op:OPS[x[2]],m:x[3],des:x[4],ep:x[5],nu:x[6],qte:x[7],nc:x[8],dec:x[9]})),val:structuredClone(VAL0),log:[{t:'09:40',x:'Demande sortie Bobine #4 (1200 kg)'},{t:'09:00',x:'Lot V-02 certifié CQ → attente Magasinier'}]});
+const mk=()=>({th:'dark',u:null,tab:'acc',admV:'dir',stkCat:'mp',ss:'bob',ps:'mac',sq:'',sf:'ALL',rq:'',rm:'ALL',wm:'R',wD:'7.93',wP:'',wCur:'DA',wTva:'19',wl:[],ts:{},dirty:[],gsQ:[],gsLast:'',usr:structuredClone(U0),bob:B0.map(x=>({c:x[0],num:x[1],kg:x[2],ep:x[3],l:x[4],nf:x[5],nu:x[5].includes('430')?'430':'304',m:x[6],de:x[7],di:508,ap:/apiram/i.test(x[1])})),tub:T0.map((x,i)=>({id:i+1,nu:String(x[0]),f:FM[x[1]],fc:x[1],d:x[2],ep:x[3],q:x[4],s:x[5]=='B'?'blanc':'noir',pu:x[6],obs:'',ref:`IN${x[0]}-${x[1]}-${x[2].replace(/Ø |×/g,v=>v=='×'?'x':'')}-E${String(x[3]).replace('.','')}-${x[5]}`})),tpol:structuredClone(TPOL0),tol:structuredClone(TOL0),tnc:[],bref:[],cmd:[],con:structuredClone(CON0),pdr:structuredClone(PDR0),out:structuredClone(OUT0),hul:structuredClone(HUL0),mac:structuredClone(MAC0),of:[],rep:R0.map((x,i)=>({id:i+1,d1:'20'+x[0],d2:'20'+x[1],op:OPS[x[2]],m:x[3],des:x[4],ep:x[5],nu:x[6],qte:x[7],nc:x[8],dec:x[9]})),val:structuredClone(VAL0),log:[{t:'09:40',x:'Demande sortie Bobine #4 (1200 kg)'},{t:'09:00',x:'Lot V-02 certifié CQ → attente Magasinier'}]});
 let S=JSON.parse(localStorage.getItem(K)||localStorage.getItem('mi_cloud_v5')||localStorage.getItem('mi_cloud_v4')||localStorage.getItem('mi_cloud_v3')||'null')||mk();
-['usr','tpol','tnc','bref','cmd','pdr','out','hul','gsQ','ts','dirty'].forEach(k=>{if(!S[k])S[k]=(k=='usr'?structuredClone(U0):k=='tpol'?structuredClone(TPOL0):k=='pdr'?structuredClone(PDR0):k=='out'?structuredClone(OUT0):k=='hul'?structuredClone(HUL0):k=='ts'?{}:[])});
+['usr','tpol','tnc','bref','cmd','pdr','out','hul','of','gsQ','ts','dirty'].forEach(k=>{if(!S[k])S[k]=(k=='usr'?structuredClone(U0):k=='tpol'?structuredClone(TPOL0):k=='pdr'?structuredClone(PDR0):k=='out'?structuredClone(OUT0):k=='hul'?structuredClone(HUL0):k=='ts'?{}:[])});
 if(!S.out.length)S.out=structuredClone(OUT0);
 if(!S.hul.length)S.hul=structuredClone(HUL0);
 if(S.pdr.length<=8&&S.pdr.some(x=>x.ref=='PDR-6812B-GF38'))S.pdr=structuredClone(PDR0);
@@ -216,11 +217,129 @@ function savePerms(){
 }
 const tTh=()=>{S.th=S.th=='dark'?'light':'dark';sv();RND()},lo=()=>{S.u=null;sv();RND()};
 function li(p,w){p=(p??$('lp').value).replace(/\s+/g,'');w=(w??$('lw').value).trim();const u=S.usr.find(x=>x.p===p);if(!u)return tt('Numéro inconnu','er');if(w.toLowerCase()!==(u.p+'mi').toLowerCase())return tt('Mot de passe = tél + mi','er');S.u=u;syncMe();S.tab='acc';S.admV='dir';sv();tt('Bienvenue '+u.n);RND();if(hasSB())pullCloud(true);if(hasGS()||hasSheetId())pullGS(true)}
-function cq(id,ok){if(!can('cq'))return deny('cq');const v=S.val.find(x=>x.id==id);if(!v||v.st!='ATT_CQ')return;v.st=ok?'OK_CQ':'REJETE';v.cq=S.u.n;lg(`CQ ${S.u.n}: ${ok?'certifié':'rejeté'} ${v.id}`);sv(['val','log']);tt(ok?'Certifié CQ → Magasinier':'Rejeté par CQ',ok?'ok':'er');RND()}
-async function mg(id,ok){if(!can('pf_val'))return deny('pf_val');const v=S.val.find(x=>x.id==id);if(!v)return;const ks=['val','log'];let gsPay=null;if(v.ty=='PF'){if(v.st!='OK_CQ')return tt('Visa CQ requis avant réception','er');v.st=ok?'VALIDE':'REJETE';v.mag=S.u.n;if(ok){const t=S.tub.find(x=>x.ref==v.ref);if(t){t.q+=+v.q;t.pn=+(t.q*(t.pu||0)).toFixed(2);ks.push('tub');gsPay={action:'adjustStock',tab:'tub',row:t._row||0,key:{nu:t.nu,d:t.d,ep:t.ep,s:t.s},setQty:t.q}}lg(`${S.u.n}: +${v.q} ${v.ref}`)}}else{if(v.st!='ATT_MAG')return;v.st=ok?'VALIDE':'REJETE';v.mag=S.u.n;if(ok){const b=S.bob.find(x=>x.c==v.code);if(b){const o=b.kg||1;b.kg=Math.max(0,b.kg+(v.sens=='OUT'?-v.kg:+v.kg));b.m=Math.max(0,Math.round(b.m*(b.kg/o)));ks.push('bob')}gsPay={action:'adjustStock',tab:'bob',row:b._row||0,code:b.c,setQty:b.kg,m:b.m,de:b.de,obs:`Valid. ${v.id} (${v.sens=='OUT'?'Sortie':'Entrée'} ${v.kg}kg)`}}lg(`${S.u.n}: ${v.sens=='OUT'?'-':'+'}${v.kg}kg #${v.code}`)}sv(ks);RND();if(gsPay&&hasGS()){const r=await gsPost(gsPay);tt(r&&r.ok?'Validé + mis à jour dans Google Sheets !':'Validé (en file Sheets)',r&&r.ok?'gn':'in')}else tt(ok?'Validé & synchronisé':'Refusé',ok?'ok':'er')}
+function cq(id,ok){
+  if(!can('cq'))return deny('cq');
+  const v=S.val.find(x=>x.id==id);if(!v)return;
+  if(v.ty=='MP_OF'){
+    v.cqSt=ok?'OK_CQ':'REJETE';v.cq=S.u.n;
+    if(!ok)v.st='REJETE';
+    else if(v.magSt=='OK_MAG')return finMpOf(v);
+    lg(`CQ MP ${S.u.n}: ${ok?'certifié':'rejeté'} ${v.id}`);sv(['val','of','log']);
+    tt(ok?(v.magSt=='OK_MAG'?'MP validée':'Certifié CQ → attente Magasinier'):'MP rejetée par CQ',ok?'ok':'er');RND();return;
+  }
+  if(v.st!='ATT_CQ')return;
+  v.st=ok?'OK_CQ':'REJETE';v.cq=S.u.n;
+  if(v.ofId){const o=S.of.find(x=>x.id===v.ofId);if(o)o.st=ok?'OK_CQ':'REJETE';}
+  lg(`CQ ${S.u.n}: ${ok?'certifié':'rejeté'} ${v.id}`);sv(['val','of','log']);tt(ok?'Certifié CQ → Magasinier':'Rejeté par CQ',ok?'ok':'er');RND();
+}
+function finMpOf(v){
+  v.st='VALIDE';
+  const b=S.bob.find(x=>x.c==v.code);
+  if(b&&v.kg>0){const o=b.kg||1;b.kg=Math.max(0,b.kg-v.kg);b.m=Math.max(0,Math.round(b.m*(b.kg/o)));}
+  if(v.ofId){const of=S.of.find(x=>x.id===v.ofId);if(of&&of.st=='ATT_MP')of.st='EN_COURS';}
+  lg(`MP OF validée (CQ+Mag): -${v.kg}kg #${v.code}`);sv(['val','bob','of','log']);
+  tt('MP approuvée (CQ + Magasinier) → Production prête !','gn');RND();
+}
+async function mg(id,ok){
+  if(!(can('pf_val')||can('mp')))return deny('pf_val');
+  const v=S.val.find(x=>x.id==id);if(!v)return;
+  if(v.ty=='MP_OF'){
+    v.magSt=ok?'OK_MAG':'REJETE';v.mag=S.u.n;
+    if(!ok){v.st='REJETE';lg(`Magasinier MP ${S.u.n}: refusé ${v.id}`);sv(['val','of','log']);tt('Demande MP refusée','er');RND();return;}
+    if(v.cqSt=='OK_CQ'){finMpOf(v);return;}
+    lg(`Magasinier MP ${S.u.n}: prêt ${v.id} (attente CQ)`);sv(['val','of','log']);tt('Validé Magasinier → attente visa CQ','in');RND();return;
+  }
+  const ks=['val','log'];let gsPay=null;
+  if(v.ty=='PF'){
+    if(v.st!='OK_CQ')return tt('Visa CQ requis avant réception','er');
+    v.st=ok?'VALIDE':'REJETE';v.mag=S.u.n;
+    if(v.ofId){const o=S.of.find(x=>x.id===v.ofId);if(o)o.st=ok?'TERMINE':'REJETE';ks.push('of');}
+    if(ok){const t=S.tub.find(x=>x.ref==v.ref);if(t){t.q+=+v.q;t.pn=+(t.q*(t.pu||0)).toFixed(2);ks.push('tub');gsPay={action:'adjustStock',tab:'tub',row:t._row||0,key:{nu:t.nu,d:t.d,ep:t.ep,s:t.s},setQty:t.q}}lg(`${S.u.n}: +${v.q} ${v.ref}`)}
+  }else{
+    if(v.st!='ATT_MAG')return;
+    v.st=ok?'VALIDE':'REJETE';v.mag=S.u.n;
+    if(ok){const b=S.bob.find(x=>x.c==v.code);if(b){const o=b.kg||1;b.kg=Math.max(0,b.kg+(v.sens=='OUT'?-v.kg:+v.kg));b.m=Math.max(0,Math.round(b.m*(b.kg/o)));ks.push('bob')}gsPay={action:'adjustStock',tab:'bob',row:b._row||0,code:b.c,setQty:b.kg,m:b.m,de:b.de,obs:`Valid. ${v.id} (${v.sens=='OUT'?'Sortie':'Entrée'} ${v.kg}kg)`}}lg(`${S.u.n}: ${v.sens=='OUT'?'-':'+'}${v.kg}kg #${v.code}`)
+  }
+  sv(ks);RND();
+  if(gsPay&&hasGS()){const r=await gsPost(gsPay);tt(r&&r.ok?'Validé + mis à jour dans Google Sheets !':'Validé (en file Sheets)',r&&r.ok?'gn':'in')}else tt(ok?'Validé & synchronisé':'Refusé',ok?'ok':'er')
+}
 function mpM(c,sn){const b=S.bob.find(x=>x.c==c),im=can('mp');om(`${sn=='OUT'?'Sortie':'Entrée'} Bobine #${c}`,`<div class='ks'>${E(b.num)} • ${E(b.nf)} • Dispo: <b>${fN(b.kg)} kg</b></div><div class='f'><label>Poids (kg)</label><input id='mq' type='number' value='500' min='1'></div><div class='f'><label>Machine / Motif</label><input id='mm' value='${sn=='OUT'?'Refendeuse 797':'Arrivage'}'></div>${im?`<button class='btn bl bk' onclick="mpX(${c},'${sn}',1)">${ic('ok',15)} Autoriser immédiatement</button>`:`<div class='c rd ks'>${ic('lock',13)} Demande soumise au Magasinier / Admin.</div><button class='btn bl bk' onclick="mpX(${c},'${sn}',0)">${ic('up',15)} Envoyer demande MP</button>`}`)}
 function mpX(c,sn,dir){const kg=+$('mq').value,mo=$('mm').value||'Atelier',b=S.bob.find(x=>x.c==c);if(!(kg>0))return tt('Poids invalide','er');if(dir){if(!can('mp'))return deny('mp');const o=b.kg||1;b.kg=Math.max(0,b.kg+(sn=='OUT'?-kg:kg));b.m=Math.max(0,Math.round(b.m*(b.kg/o)));lg(`${S.u.n}: ${sn=='OUT'?'-':'+'}${kg}kg #${c}`);sv(['bob','log']);if(hasGS()){gsPost({action:'adjustStock',tab:'bob',row:b._row||0,code:b.c,setQty:b.kg,m:b.m,de:b.de,obs:`${sn=='OUT'?'Sortie':'Entrée'} ${kg}kg (${mo})`}).then(r=>{if(r&&r.ok)tt('STOCK BOBINE mis à jour dans Sheets !','gn')})}else tt('Stock mis à jour & synchronisé')}else{S.val.unshift({id:'V-'+String(S.val.length+1).padStart(2,'0'),ty:'MP',st:'ATT_MAG',dt:new Date().toISOString().slice(0,16).replace('T',' '),op:S.u.n,m:mo,code:c,des:`${sn=='OUT'?'Sortie':'Entrée'} #${c} (${b.nf})`,kg,sens:sn});lg(`Demande MP #${c} (${kg}kg) par ${S.u.n}`);sv(['val','log']);tt('Envoyé au Magasinier','in')}cm();RND()}
 function subD(e){e.preventDefault();if(!can('decl'))return deny('decl');const m=$('dm').value,ref=$('dr').value,q=+$('dq').value||0,nc=$('dnc').value||'0',dec=$('ddc').value||'0',bc=+$('db').value||0,bk=+$('dbk').value||0,t=S.tub.find(x=>x.ref==ref),des=t?`${t.f} ${t.d} ×${t.ep} (${t.nu})`:($('ddes').value||'Production'),dt=new Date().toISOString().slice(0,10);S.rep.unshift({id:S.rep.length+1,d1:dt,d2:dt,op:S.u.n,m,des,ep:t?String(t.ep):'',nu:t?t.nu:'',qte:q+' pcs',nc,dec});S.val.unshift({id:'V-'+String(S.val.length+1).padStart(2,'0'),ty:'PF',st:'ATT_CQ',dt:dt+' '+tm(),op:S.u.n,m,ref:t?t.ref:des,des,q,nc,dec});if(bc&&bk>0)S.val.unshift({id:'V-'+String(S.val.length+1).padStart(2,'0'),ty:'MP',st:'ATT_MAG',dt:dt+' '+tm(),op:S.u.n,m,code:bc,des:`Conso Bobine #${bc}`,kg:bk,sens:'OUT'});lg(`Déclaration ${m}: ${des} (${q}) → CQ`);sv(['rep','val','log']);tt('Envoyé au Contrôle Qualité');S.tab='val';RND()}
+function newOfM(){
+  if(!can('of'))return deny('of');
+  const ops=S.usr.filter(u=>u.r=='op'||getPerms(u).includes('decl'));
+  om(`${ic('clip',16)} Nouvel Ordre de Fabrication (OF)`,
+    `<div class='g2'><div class='f'><label>Machine</label><select id='ofm'>${S.mac.map(x=>`<option value='${x.id}'>${x.id} — ${x.n}</option>`).join('')}</select></div><div class='f'><label>Opérateur / Équipe</label><select id='ofop'><option value=''>Tous les opérateurs</option>${ops.map(u=>`<option value='${E(u.p)}'>${E(u.n)} (${E(u.l)})</option>`).join('')}</select></div></div>`+
+    `<div class='f'><label>Produit fini (Tube 6m)</label><select id='ofr'><option value=''>— Autre produit (désignation libre) —</option>${S.tub.map(t=>`<option value='${E(t.ref)}'>${E(t.ref)} (${E(t.f)} ${E(t.d)} ×${t.ep})</option>`).join('')}</select></div>`+
+    `<div class='f'><label>Désignation libre (si autre)</label><input id='ofdes' placeholder='Ex: Tôle 1000×2000×1.2 ou Bobine refendue'></div>`+
+    `<div class='g2'><div class='f'><label>Quantité cible (pcs)</label><input id='ofq' type='number' value='100' min='1'></div><div class='f'><label>Priorité</label><select id='ofpr'><option value='Normale'>Normale</option><option value='Urgente'>Urgente</option></select></div></div>`+
+    `<div class='g2'><div class='f'><label>Bobine MP requise</label><select id='ofb'><option value='0'>Aucune / Déjà sur ligne</option>${S.bob.map(b=>`<option value='${b.c}'>#${b.c} ${b.nf} (${fN(b.kg)}kg)</option>`).join('')}</select></div><div class='f'><label>Poids MP demandé (kg)</label><input id='ofkg' type='number' value='0' min='0'></div></div>`+
+    `<div class='f'><label>Instructions / Observations</label><input id='ofnt' placeholder='Ex: Longueur 6m, finition polie...'></div>`+
+    `<button class='btn bl bk' onclick='saveOf()'>${ic('up',15)} Envoyer l'Ordre de Fabrication</button>`);
+}
+function saveOf(){
+  if(!can('of'))return deny('of');
+  const m=$('ofm').value,opP=$('ofop').value,uObj=S.usr.find(x=>x.p===opP);
+  const op=uObj?uObj.n:'Tous opérateurs',ref=$('ofr').value,t=S.tub.find(x=>x.ref==ref);
+  const des=t?`${t.f} ${t.d} ×${t.ep} (${t.nu})`:($('ofdes').value.trim()||'Production');
+  const qCible=Math.max(1,+$('ofq').value||1),prio=$('ofpr').value,bobC=+$('ofb').value||0,mpKg=Math.max(0,+$('ofkg').value||0),note=$('ofnt').value.trim();
+  const id='OF-'+String(S.of.length+1).padStart(3,'0'),dt=new Date().toISOString().slice(0,10);
+  let mpReqId='',st='EN_COURS';
+  if(bobC>0&&mpKg>0){
+    const b=S.bob.find(x=>x.c==bobC);
+    mpReqId='V-'+String(S.val.length+1).padStart(2,'0');
+    S.val.unshift({id:mpReqId,ty:'MP_OF',ofId:id,st:'ATT_MAG',cqSt:'ATT_CQ',magSt:'ATT_MAG',dt:dt+' '+tm(),op:S.u.n,m,code:bobC,des:`MP ${id} • Bobine #${bobC} (${b?b.nf:''})`,kg:mpKg,sens:'OUT'});
+    st='ATT_MP';
+  }
+  S.of.unshift({id,dt,by:S.u.n,op,opP,m,ref:t?t.ref:'',des,qCible,bobC,mpKg,mpReqId,pfValId:'',st,qOk:0,nc:'0',dec:'0 kg',prio,note});
+  lg(`${S.u.n}: ${id} envoyé → ${op} (${m}: ${des} ×${qCible})`);
+  sv(['of','val','log']);cm();tt(`${id} envoyé à ${op}`,'gn');RND();
+}
+function reqOfMp(ofId){
+  const o=S.of.find(x=>x.id===ofId);if(!o)return;
+  om(`Demande MP — ${o.id}`,
+    `<div class='ks'><b>${E(o.des)}</b> • Machine ${o.m}</div>`+
+    `<div class='f'><label>Bobine MP</label><select id='rmb'>${S.bob.map(b=>`<option value='${b.c}' ${o.bobC==b.c?'selected':''}>#${b.c} ${b.nf} (${fN(b.kg)}kg)</option>`).join('')}</select></div>`+
+    `<div class='f'><label>Poids demandé (kg)</label><input id='rmkg' type='number' value='${o.mpKg||500}' min='1'></div>`+
+    `<button class='btn bl bk' onclick="sendOfMp('${o.id}')">${ic('up',15)} Envoyer au Magasinier & CQ</button>`);
+}
+function sendOfMp(ofId){
+  const o=S.of.find(x=>x.id===ofId);if(!o)return;
+  const bobC=+$('rmb').value,kg=Math.max(1,+$('rmkg').value||0),b=S.bob.find(x=>x.c==bobC);
+  if(!bobC||!(kg>0))return tt('Bobine et poids requis','er');
+  const vid='V-'+String(S.val.length+1).padStart(2,'0'),dt=new Date().toISOString().slice(0,10);
+  S.val.unshift({id:vid,ty:'MP_OF',ofId:o.id,st:'ATT_MAG',cqSt:'ATT_CQ',magSt:'ATT_MAG',dt:dt+' '+tm(),op:S.u.n,m:o.m,code:bobC,des:`MP ${o.id} • Bobine #${bobC} (${b?b.nf:''})`,kg,sens:'OUT'});
+  o.bobC=bobC;o.mpKg=kg;o.mpReqId=vid;if(o.st=='EN_COURS')o.st='ATT_MP';
+  lg(`${S.u.n}: Demande MP ${o.id} (#${bobC}, ${kg}kg) → Mag + CQ`);
+  sv(['of','val','log']);cm();tt('Demande MP envoyée (Magasinier + CQ)','in');RND();
+}
+function ofRepM(ofId){
+  if(!can('decl'))return deny('decl');
+  const o=S.of.find(x=>x.id===ofId);if(!o)return;
+  om(`Rapport Production — ${o.id}`,
+    `<div class='ks'><b>${E(o.des)}</b> • Machine ${o.m} • Cible: <b>${o.qCible} pcs</b></div>`+
+    `<div class='g3'><div class='f'><label>Qté OK</label><input id='roq' type='number' value='${o.qCible}' min='0'></div><div class='f'><label>NC</label><input id='ronc' value='0'></div><div class='f'><label>Déchets</label><input id='rodec' value='0 kg'></div></div>`+
+    `<div class='f'><label>Observation</label><input id='ront' placeholder='Remarque atelier...'></div>`+
+    `<button class='btn gn bk' onclick="subOfRep('${o.id}')">${ic('up',15)} Envoyer Rapport → Contrôle Qualité</button>`);
+}
+function subOfRep(ofId){
+  if(!can('decl'))return deny('decl');
+  const o=S.of.find(x=>x.id===ofId);if(!o)return;
+  const q=Math.max(0,+$('roq').value||0),nc=$('ronc').value.trim()||'0',dec=$('rodec').value.trim()||'0 kg',nt=$('ront').value.trim();
+  const dt=new Date().toISOString().slice(0,10),t=S.tub.find(x=>x.ref==o.ref);
+  S.rep.unshift({id:S.rep.length+1,d1:dt,d2:dt,op:S.u.n,m:o.m,des:o.des,ep:t?String(t.ep):'',nu:t?t.nu:'',qte:q+' pcs',nc,dec});
+  const vid='V-'+String(S.val.length+1).padStart(2,'0');
+  S.val.unshift({id:vid,ty:'PF',ofId:o.id,st:'ATT_CQ',dt:dt+' '+tm(),op:S.u.n,m:o.m,ref:o.ref||o.des,des:`${o.id} • ${o.des}`,q,nc,dec});
+  o.qOk=q;o.nc=nc;o.dec=dec;o.pfValId=vid;o.st='ATT_CQ';if(nt)o.note=nt;
+  lg(`Rapport ${o.id} (${S.u.n}): ${q} pcs → CQ`);
+  sv(['of','rep','val','log']);cm();tt('Rapport envoyé au Contrôle Qualité !','gn');RND();
+}
+function delOf(id){if(!can('of'))return deny('of');if(!confirm('Supprimer cet OF ?'))return;S.of=S.of.filter(x=>x.id!==id);sv(['of','log']);tt('OF supprimé','in');RND()}
+function freeDeclM(){
+  if(!can('decl'))return deny('decl');
+  om('Rapport de production libre → CQ',`<form onsubmit='subD(event);cm()'><div class='f'><label>Machine</label><select id='dm'>${S.mac.map(x=>`<option value='${x.id}'>${x.id} — ${x.n}</option>`).join('')}</select></div><div class='f' style='margin-top:7px'><label>Référence Tube 6m</label><select id='dr'><option value=''>— Autre (797 / 311) —</option>${S.tub.map(t=>`<option value='${E(t.ref)}'>${E(t.ref)} (${E(t.f)} ${E(t.d)} ×${t.ep})</option>`).join('')}</select></div><div class='f' style='margin-top:7px'><label>Désignation libre</label><input id='ddes' placeholder='Ex: 1000×2000×1.2'></div><div class='g3' style='margin-top:7px'><div class='f'><label>Qté OK</label><input id='dq' type='number' value='50' min='0' required></div><div class='f'><label>NC</label><input id='dnc' value='0'></div><div class='f'><label>Déchets</label><input id='ddc' value='4 kg'></div></div><div class='g2' style='margin-top:7px'><div class='f'><label>Bobine MP</label><select id='db'><option value='0'>Aucune</option>${S.bob.map(b=>`<option value='${b.c}'>#${b.c} ${b.nf} (${fN(b.kg)}kg)</option>`).join('')}</select></div><div class='f'><label>Conso kg</label><input id='dbk' type='number' value='0' min='0'></div></div><button type='submit' class='btn bl bk' style='margin-top:10px'>${ic('up',15)} Soumettre au Contrôle Qualité</button></form>`);
+}
 function addUsrM(){if(!can('usr'))return deny('usr');om('Nouvel utilisateur',`<div class='f'><label>Nom complet</label><input id='un' placeholder='Ex: Ali Benmohamed'></div><div class='f'><label>Téléphone (identifiant)</label><input id='up' type='tel' placeholder='0551234567'></div><div class='g2'><div class='f'><label>Rôle (profil de droits initial)</label><select id='ur' onchange="if(!$('ul').dataset.ed)$('ul').value=ROLE_LBL[this.value]||''"><option value='com'>Commercial</option><option value='ach'>Acheteur</option><option value='op'>Opérateur</option><option value='mag'>Magasinier</option><option value='cq'>Contrôleur Qualité</option><option value='cust'>Personnalisé</option><option value='adm'>Direction / Admin (Tous droits)</option></select></div><div class='f'><label>Fonction affichée</label><input id='ul' value='Commercial' oninput="this.dataset.ed='1'" placeholder='Ex: Commercial, Acheteur...'></div></div><div class='ks'>Mot de passe auto : <b>numéro + mi</b>. Après création, vous pourrez activer/désactiver chaque permission individuellement.</div><button class='btn bl bk' onclick='saveUsr()'>${ic('userP',15)} Créer & Configurer les droits</button>`)}
 function saveUsr(){if(!can('usr'))return deny('usr');const n=$('un').value.trim(),p=$('up').value.replace(/\s+/g,''),r=$('ur').value,l=($('ul')?.value||'').trim()||ROLE_LBL[r]||r;if(!n||p.length<8)return tt('Nom et téléphone requis (min 8 chiffres)','er');if(S.usr.some(x=>x.p==p))return tt('Numéro déjà existant','er');S.usr.push({p,n,r,l,perms:[...(ROLE_P[r]||[])]});lg(`Nouvel utilisateur: ${n} (${l})`);sv(['usr','log']);cm();tt('Utilisateur ajouté');RND();if(r!=='adm')editPermsM(p)}
 function delUsr(p){if(!can('usr'))return deny('usr');if(p==S.u.p)return tt('Impossible de supprimer votre compte actif','er');if(!confirm('Supprimer cet utilisateur ?'))return;S.usr=S.usr.filter(x=>x.p!==p);lg(`Utilisateur supprimé (${p})`);sv(['usr','log']);tt('Utilisateur supprimé','in');RND()}
@@ -921,7 +1040,7 @@ const nuanceCard=(bk,k3,k4)=>`<div class='c'><div class='st'><span class='st-l'>
 const logCard=(title,list)=>`<div class='c'><div class='st'><span class='st-l'>${ic('pulse',14)} ${title}</span><span class='ks'>${list.length} évts</span></div>${list.length?list.map(l=>`<div class='li-row'><i class='dot d-sy' style='margin-top:4px'></i><div class='ks'><b style='color:var(--tx)'>${l.t}</b> — ${E(l.x)}</div></div>`).join(''):`<div class='ks'>Aucune activité récente.</div>`}</div>`;
 const heroBox=(r,title,sub,extra='')=>{const rm=roleMeta(r);return`<div class='hero ${rm.cl}'><div class='fl'><div class='fr'><div class='ib lg ${rm.cl}'>${ic(rm.ic,21)}</div><div style='min-width:0'><div class='ks' style='text-transform:uppercase;letter-spacing:.05em'>${rm.space}</div><div class='hero-t'>${title}</div><div class='ks'>${sub}</div></div></div></div>${extra}</div>`};
 const myPermsBox=()=>{const up=getPerms(S.u);return`<div class='u-sec ${roleMeta(S.u.r).cl}'><div class='st'><span class='st-l'>${ic('key',13)} Mes accès autorisés (${up.length}/${ALL_P.length})</span><span class='bg b-${roleMeta(S.u.r).cl}'>${E(S.u.l)}</span></div><div class='p-bar' style='margin-top:0'>${PERMS.filter(([k])=>up.includes(k)).map(([,t])=>`<span class='p-tag on'>${t}</span>`).join('')}</div></div>`};
-const extraRoleSecs=()=>{const r=S.u.r;let h='';if(r!='mag'&&(can('pf_val')||can('mp'))){const pMag=S.val.filter(v=>v.st=='ATT_MAG'||v.st=='OK_CQ');h+=`<div class='u-sec bl'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('box',15)}</div><div><b style='font-size:11.2px'>Section Magasin (Déléguée)</b><div class='ks'>${pMag.length} validation(s) en attente</div></div></div><button class='btn bl sm' onclick="go('val')">Ouvrir</button></div></div>`}if(r!='cq'&&can('cq')){const pCQ=S.val.filter(v=>v.st=='ATT_CQ');h+=`<div class='u-sec rd'><div class='fl'><div class='fr'><div class='ib sm rd'>${ic('shield',15)}</div><div><b style='font-size:11.2px'>Section Qualité CQ (Déléguée)</b><div class='ks'>${pCQ.length} lot(s) à certifier</div></div></div><button class='btn rd sm' onclick="go('val')">Ouvrir</button></div></div>`}if(r!='op'&&can('decl')){h+=`<div class='u-sec gn'><div class='fl'><div class='fr'><div class='ib sm gn'>${ic('factory',15)}</div><div><b style='font-size:11.2px'>Section Production (Déléguée)</b><div class='ks'>Déclaration atelier active</div></div></div><button class='btn gn sm' onclick="go('dec')">Déclarer</button></div></div>`}return h};
+const extraRoleSecs=()=>{const r=S.u.r;let h='';if(r!='mag'&&(can('pf_val')||can('mp'))){const pMag=S.val.filter(v=>v.st=='ATT_MAG'||v.st=='OK_CQ');h+=`<div class='u-sec bl'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('box',15)}</div><div><b style='font-size:11.2px'>Section Magasin (Déléguée)</b><div class='ks'>${pMag.length} validation(s) en attente</div></div></div><button class='btn bl sm' onclick="go('val')">Ouvrir</button></div></div>`}if(r!='cq'&&can('cq')){const pCQ=S.val.filter(v=>v.st=='ATT_CQ');h+=`<div class='u-sec rd'><div class='fl'><div class='fr'><div class='ib sm rd'>${ic('shield',15)}</div><div><b style='font-size:11.2px'>Section Qualité CQ (Déléguée)</b><div class='ks'>${pCQ.length} lot(s) à certifier</div></div></div><button class='btn rd sm' onclick="go('val')">Ouvrir</button></div></div>`}if(r!='op'&&can('decl')){h+=`<div class='u-sec gn'><div class='fl'><div class='fr'><div class='ib sm gn'>${ic('factory',15)}</div><div><b style='font-size:11.2px'>Section Production (Déléguée)</b><div class='ks'>Ordres de Fabrication & Rapports</div></div></div><button class='btn gn sm' onclick="go('dec')">Ouvrir OF</button></div></div>`}return h};
 const syncStrip=()=>`<div class='c ${hasGS()?'gn':'bl'} fl'><div class='fr'><div class='ib sm ${hasGS()?'gn':'bl'}'>${ic('sheet',15)}</div><div class='ks' style='min-width:0'><b style='color:var(--tx)'>Google Sheets :</b> ${hasGS()?'Bidirectionnel actif':'Lecture CSV'}${S.gsLast?` • ${S.gsLast}`:''}${S.gsQ.length?` <b style='color:var(--rd)'>(${S.gsQ.length} file)</b>`:''}</div></div><div class='fr'><button class='btn gn sm' onclick='pullGS(false)'>${ic('sync',13)} Sync</button><button class='hb ic-o' onclick='openGS()' title='Config Sheets'>${ic('gear',14)}</button></div></div>`;
 const opMacs=(u)=>{const lbl=String(u.l||'');const ms=S.mac.filter(x=>lbl.includes(x.id)||(lbl.includes('6812')&&x.id.startsWith('6812')));return ms.length?ms:S.mac.slice(0,2)};
 const vStLbl=st=>st=='ATT_CQ'?'Attente CQ':st=='OK_CQ'?'Certifié CQ':st=='ATT_MAG'?'Attente Mag.':st=='VALIDE'?'Validé':'Rejeté';
@@ -1000,7 +1119,7 @@ function accOp(preview){
   const myVal=preview?S.val:S.val.filter(v=>{const o=String(v.op||'').toLowerCase().trim();return o===uN||o.includes(uF)});
   const myCq=myVal.filter(v=>v.st=='ATT_CQ').length,myMp=myVal.filter(v=>v.st=='ATT_MAG').length,rup=S.tub.filter(x=>!x.q).length;
   return heroBox('op',preview?'Vue Opérateurs & Lignes':'Bonjour, '+E(u.n.split(' ')[0]),preview?`${S.mac.filter(x=>x.st=='Marche').length}/${S.mac.length} lignes en marche • ${S.rep.length} rapports`:`Affectation : <b>${E(u.l)}</b>`,
-    can('decl')?`<button class='btn gn bk' onclick="go('dec')">${ic('plus',16)} Nouvelle déclaration de production</button>`:'')
+    can('decl')?`<button class='btn gn bk' onclick="go('dec')">${ic('plus',16)} Ordres de Fabrication (OF)</button>`:'')
   +`<div class='c'><div class='st'><span class='st-l'>${ic('factory',14)} ${preview?'Parc Lignes Actif':'Ma / Mes Lignes Assignées'}</span><span class='ks'>${ms.filter(x=>x.st=='Marche').length}/${ms.length} en marche</span></div>${ms.map(x=>`<div class='li-row' style='align-items:center'><img class='th sm' src='${IMG[x.img]}' onclick="zm('${IMG[x.img]}','${E(x.n)}')"><div style='flex:1;min-width:0'><b style='font-size:11.2px'>${E(x.n)}</b><div class='ks'>${E(x.t)}</div></div><button class='bg ${x.st=='Marche'?'b-gn':'b-rd'}' style='cursor:pointer' onclick="tM('${x.id}')">${x.st}</button></div>`).join('')}</div>`
   +`<div class='g2'>
     <div class='kp' onclick="S.tab='rap';S.ps='mac';RND()"><div class='fl'><span class='ks'>${preview?'Total rapports':'Mes rapports'}</span><div class='ib sm gn'>${ic('clip',14)}</div></div><div class='kv'>${myRep.length}</div><div class='ks'>Déclarations enregistrées</div></div>
@@ -1009,7 +1128,7 @@ function accOp(preview){
     <div class='kp' onclick="goCat('pdr')"><div class='fl'><span class='ks'>Pièces Rechange</span><div class='ib sm rd'>${ic('wrench',14)}</div></div><div class='kv'>${S.pdr.length}</div><div class='ks'>${S.pdr.filter(p=>p.q<=p.min).length} seuil bas • ${rup} rupt. tubes</div></div>
   </div>`
   +`<div class='g4'>
-    <div class='qa' onclick="go('dec')"><div class='ib sm gn'>${ic('plus',15)}</div>Déclarer</div>
+    <div class='qa' onclick="go('dec')"><div class='ib sm gn'>${ic('plus',15)}</div>OF</div>
     <div class='qa' onclick="go('pds')"><div class='ib sm bl'>${ic('scale',15)}</div>Poids</div>
     <div class='qa' onclick="goCat('mp')"><div class='ib sm sv'>${ic('coil',15)}</div>Dem. MP</div>
     <div class='qa' onclick="goCat('pdr')"><div class='ib sm rd'>${ic('wrench',15)}</div>PDR</div>
@@ -1100,7 +1219,7 @@ function RND(fid){
   const rm=roleMeta(S.u.r);
   $('thb').innerHTML=ic(S.th=='dark'?'sun':'moon',15);
   $('hu').innerHTML=`<span>${E(S.u.n)}</span><span class='bg b-${rm.cl}'>${ic(rm.ic,10)} ${E(S.u.l)}</span>`;updDot();
-  $('nv').innerHTML=[['acc','Accueil','home'],['stk','Stock','box'],['val','Valid.','check',pc()],['pds','Poids','scale'],['dec','Déclarer','plus'],['rap','Parc','layers']].map(([id,l,i,b])=>`<button class='nb ${S.tab==id?'on':''}' onclick="navTab('${id}')"><span class='ni'>${ic(i,19)}</span>${l}${b?`<b>${b}</b>`:''}</button>`).join('');
+  $('nv').innerHTML=[['acc','Accueil','home'],['stk','Stock','box'],['val','Valid.','check',pc()],['pds','Poids','scale'],['dec','OF','clip'],['rap','Parc','layers']].map(([id,l,i,b])=>`<button class='nb ${S.tab==id?'on':''}' onclick="navTab('${id}')"><span class='ni'>${ic(i,19)}</span>${l}${b?`<b>${b}</b>`:''}</button>`).join('');
 
   const m=$('mn');
   if(!fid){m.classList.remove('fu','pg-fwd','pg-back');void m.offsetWidth;m.classList.add(_navDir=='back'?'pg-back':'pg-fwd');_navDir='fwd';}
@@ -1207,9 +1326,16 @@ function RND(fid){
     const canCQ=can('cq'),canVal=can('pf_val');
     m.innerHTML=`<div class='c bl ks'><div class='fr'><div class='ib sm bl'>${ic('shield',14)}</div><div><b>Circuit de validation :</b> MP & stock gérés par les titulaires des droits <b>MP / Validation</b> • PF réceptionné après visa <b>Contrôle Qualité</b> (Admin possède tous les droits).</div></div></div>`
     +S.val.map(v=>{
-      const a=v.st=='ATT_CQ'&&canCQ?`<div class='g2' style='margin-top:7px'><button class='btn bl sm' onclick="cq('${v.id}',1)">${ic('ok',13)} Certifier CQ</button><button class='btn rd sm' onclick="cq('${v.id}',0)">${ic('x',13)} Rejeter</button></div>`
-      :(v.st=='OK_CQ'||v.st=='ATT_MAG')&&canVal?`<div class='g2' style='margin-top:7px'><button class='btn gn sm' onclick="mg('${v.id}',1)">${ic('ok',13)} Valider & Sheets</button><button class='btn rd sm' onclick="mg('${v.id}',0)">${ic('x',13)} Refuser</button></div>`
-      :v.st!='VALIDE'&&v.st!='REJETE'?`<div class='ks' style='margin-top:5px'>${ic('lock',12)} Attente : <b>${v.st=='ATT_CQ'?'Contrôleur Qualité / Admin':'Magasinier / Admin'}</b></div>`:'';
+      let a='';
+      if(v.ty=='MP_OF'&&v.st!='VALIDE'&&v.st!='REJETE'){
+        a=`<div class='ks' style='margin-top:4px'>Magasin: <b>${v.magSt=='OK_MAG'?'Prêt':'Attente'}</b> • CQ: <b>${v.cqSt=='OK_CQ'?'Certifié':'Attente'}</b></div>`;
+        if(v.cqSt=='ATT_CQ'&&canCQ)a+=`<div class='g2' style='margin-top:6px'><button class='btn bl sm' onclick="cq('${v.id}',1)">${ic('ok',13)} Certifier MP (CQ)</button><button class='btn rd sm' onclick="cq('${v.id}',0)">${ic('x',13)} Rejeter MP</button></div>`;
+        if(v.magSt=='ATT_MAG'&&(canVal||can('mp')))a+=`<div class='g2' style='margin-top:6px'><button class='btn gn sm' onclick="mg('${v.id}',1)">${ic('ok',13)} Livrer MP (Mag)</button><button class='btn rd sm' onclick="mg('${v.id}',0)">${ic('x',13)} Refuser MP</button></div>`;
+      }else{
+        a=v.st=='ATT_CQ'&&canCQ?`<div class='g2' style='margin-top:7px'><button class='btn bl sm' onclick="cq('${v.id}',1)">${ic('ok',13)} Certifier CQ</button><button class='btn rd sm' onclick="cq('${v.id}',0)">${ic('x',13)} Rejeter</button></div>`
+        :(v.st=='OK_CQ'||v.st=='ATT_MAG')&&canVal?`<div class='g2' style='margin-top:7px'><button class='btn gn sm' onclick="mg('${v.id}',1)">${ic('ok',13)} Valider & Sheets</button><button class='btn rd sm' onclick="mg('${v.id}',0)">${ic('x',13)} Refuser</button></div>`
+        :v.st!='VALIDE'&&v.st!='REJETE'?`<div class='ks' style='margin-top:5px'>${ic('lock',12)} Attente : <b>${v.st=='ATT_CQ'?'Contrôleur Qualité / Admin':'Magasinier / Admin'}</b></div>`:'';
+      }
       return`<div class='c ${v.st=='REJETE'?'rd':v.st=='OK_CQ'?'bl':''}'><div class='fl'><div class='fr'><div class='ib sm ${v.st=='VALIDE'?'gn':v.st=='REJETE'?'rd':'bl'}'>${ic(v.ty=='PF'?'tube':'coil',14)}</div><b style='font-size:11px'>${v.id} • ${v.ty} (${v.m})</b></div><span class='bg ${vStCls(v.st)}'>${vStLbl(v.st)}</span></div><div style='font-size:11.3px;font-weight:700;margin-top:5px'>${E(v.des)}</div><div class='ks'>${v.dt} • ${E(v.op)} • ${v.ty=='PF'?`Qté <b>${v.q}</b> | NC ${v.nc} | Déch ${v.dec}`:`<b>${v.kg} kg</b>`}</div>${v.cq?`<div class='ks'>CQ: <b>${E(v.cq)}</b> ${v.mag?`• Mag: <b>${E(v.mag)}</b>`:''}</div>`:''}${a}</div>`;
     }).join('');
   }
@@ -1250,11 +1376,38 @@ function RND(fid){
       +`<button class='btn vi bk' style='margin-top:9px' onclick='openProformaM()'>${ic('clip',14)} Éditer Facture Proforma (${S.wl.length} article${S.wl.length>1?'s':''})</button></div>`;cW();
   }
   else if(S.tab=='dec'){
-    if(!can('decl')){
-      m.innerHTML=`<div class='c rd'><div class='fr'><div class='ib rd'>${ic('lock',18)}</div><div><b style='font-size:12px'>Accès restreint</b><div class='ks'>Votre compte ne possède pas la permission <b>Déclarer la Production</b>. Demandez l'activation à l'Admin.</div></div></div></div>`;
-    }else{
-      m.innerHTML=`<form class='c' onsubmit='subD(event)'><div class='st'><span class='st-l'>${ic('plus',14)} Déclaration de production → CQ</span></div><div class='f'><label>Machine</label><select id='dm'>${S.mac.map(x=>`<option value='${x.id}'>${x.id} — ${x.n}</option>`).join('')}</select></div><div class='f' style='margin-top:7px'><label>Référence Tube 6m</label><select id='dr'><option value=''>— Autre (797 / 311) —</option>${S.tub.map(t=>`<option value='${E(t.ref)}'>${E(t.ref)} (${E(t.f)} ${E(t.d)} ×${t.ep})</option>`).join('')}</select></div><div class='f' style='margin-top:7px'><label>Désignation libre</label><input id='ddes' placeholder='Ex: 1000×2000×1.2'></div><div class='g3' style='margin-top:7px'><div class='f'><label>Qté OK</label><input id='dq' type='number' value='50' min='0' required></div><div class='f'><label>NC</label><input id='dnc' value='0'></div><div class='f'><label>Déchets</label><input id='ddc' value='4 kg'></div></div><div class='g2' style='margin-top:7px'><div class='f'><label>Bobine MP</label><select id='db'><option value='0'>Aucune</option>${S.bob.map(b=>`<option value='${b.c}'>#${b.c} ${b.nf} (${fN(b.kg)}kg)</option>`).join('')}</select></div><div class='f'><label>Conso kg</label><input id='dbk' type='number' value='0' min='0'></div></div><button type='submit' class='btn bl bk' style='margin-top:10px'>${ic('up',15)} Soumettre au Contrôle Qualité</button></form>`;
-    }
+    const canOF=can('of'),canDecl=can('decl'),canCQ=can('cq'),canMag=can('pf_val')||can('mp');
+    const stLbl={ATT_MP:'Attente MP (Mag+CQ)',EN_COURS:'En production',ATT_CQ:'Rapport → Att. CQ',OK_CQ:'Certifié CQ → Mag.',TERMINE:'Terminé (En Stock)',REJETE:'Rejeté'};
+    const stCls={ATT_MP:'b-sv',EN_COURS:'b-bl',ATT_CQ:'b-rd',OK_CQ:'b-gn',TERMINE:'b-gn',REJETE:'b-rd'};
+    const f=window._ofF||'ALL';
+    const L=S.of.filter(o=>f=='ALL'||o.st==f);
+    m.innerHTML=`<div class='c bl'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('clip',15)}</div><div><b style='font-size:12px'>Ordres de Fabrication (OF)</b><div class='ks'>Chef Prod. → MP (Mag + CQ) → Production → CQ PF → Stock</div></div></div><div class='fr'>${canOF?`<button class='btn bl sm' onclick='newOfM()'>${ic('plus',13)} Nouvel OF</button>`:''}${canDecl?`<button class='hb' onclick='freeDeclM()'>${ic('plus',12)} Libre</button>`:''}</div></div></div>`
+      +`<div class='sub-panel'><div class='cr wrap'>${[['ALL',`Tous (${S.of.length})`],['ATT_MP',`Att. MP (${S.of.filter(x=>x.st=='ATT_MP').length})`],['EN_COURS',`En cours (${S.of.filter(x=>x.st=='EN_COURS').length})`],['ATT_CQ',`Att. CQ (${S.of.filter(x=>x.st=='ATT_CQ').length})`],['TERMINE',`Stock (${S.of.filter(x=>x.st=='TERMINE').length})`]].map(([k,l])=>`<button class='ch ${f==k?'on':''}' onclick="window._ofF='${k}';RND()">${l}</button>`).join('')}</div></div>`
+      +(!L.length?`<div class='c ks'>Aucun Ordre de Fabrication pour ce filtre.${canOF?' Appuyez sur <b>+ Nouvel OF</b> pour envoyer un ordre aux opérateurs.':''}</div>`:'')
+      +L.map(o=>{
+        const mpV=o.mpReqId?S.val.find(v=>v.id===o.mpReqId):null;
+        const pfV=o.pfValId?S.val.find(v=>v.id===o.pfValId):null;
+        let acts='';
+        if(o.st=='ATT_MP'&&mpV){
+          acts+=`<div class='ks' style='margin-top:5px'>MP #${o.bobC} (${o.mpKg} kg) — Mag: <b>${mpV.magSt=='OK_MAG'?'Prêt':'Attente'}</b> • CQ: <b>${mpV.cqSt=='OK_CQ'?'Certifié':'Attente'}</b></div>`;
+          const btns=[];
+          if(mpV.cqSt=='ATT_CQ'&&canCQ)btns.push(`<button class='btn bl sm' onclick="cq('${mpV.id}',1)">${ic('ok',13)} Certifier MP (CQ)</button>`);
+          if(mpV.magSt=='ATT_MAG'&&canMag)btns.push(`<button class='btn gn sm' onclick="mg('${mpV.id}',1)">${ic('ok',13)} Livrer MP (Mag)</button>`);
+          if(btns.length)acts+=`<div class='g2' style='margin-top:6px'>${btns.join('')}</div>`;
+        }else if((o.st=='EN_COURS'||o.st=='ATT_MP')&&canDecl){
+          acts+=`<div class='g2' style='margin-top:6px'><button class='btn gn sm' onclick="ofRepM('${o.id}')">${ic('up',13)} Envoyer Rapport</button>${!o.mpReqId?`<button class='btn ol sm' onclick="reqOfMp('${o.id}')">${ic('coil',13)} Demander MP</button>`:''}</div>`;
+        }else if(o.st=='ATT_CQ'&&pfV&&canCQ){
+          acts+=`<div class='g2' style='margin-top:6px'><button class='btn bl sm' onclick="cq('${pfV.id}',1)">${ic('ok',13)} Certifier PF (CQ)</button><button class='btn rd sm' onclick="cq('${pfV.id}',0)">${ic('x',13)} Rejeter</button></div>`;
+        }else if(o.st=='OK_CQ'&&pfV&&canMag){
+          acts+=`<div class='g2' style='margin-top:6px'><button class='btn gn sm' onclick="mg('${pfV.id}',1)">${ic('ok',13)} Entrer en Stock</button><button class='btn rd sm' onclick="mg('${pfV.id}',0)">${ic('x',13)} Refuser</button></div>`;
+        }
+        return`<div class='c ${o.prio=='Urgente'||o.st=='ATT_CQ'?'rd':o.st=='TERMINE'?'gn':'bl'}'>`
+          +`<div class='fl'><div class='fr'><b style='font-size:11.8px'>${o.id}</b><span class='bg b-sv'>${o.m}</span>${o.prio=='Urgente'?`<span class='bg b-rd'>Urgent</span>`:''}</div><div class='fr'><span class='bg ${stCls[o.st]||'b-sv'}'>${stLbl[o.st]||o.st}</span>${canOF?`<button class='hb rd ic-o' onclick="delOf('${o.id}')" title='Supprimer'>${ic('trash',12)}</button>`:''}</div></div>`
+          +`<div style='font-size:11.5px;font-weight:700;margin-top:5px'>${E(o.des)}</div>`
+          +`<div class='ks'>Opérateur : <b>${E(o.op)}</b> • Cible : <b>${o.qCible} pcs</b> ${o.qOk?`• Produit : <b style='color:var(--gn)'>${o.qOk} pcs</b>`:''}</div>`
+          +(o.note?`<div class='ks'><i>${E(o.note)}</i></div>`:'')
+          +acts+`</div>`;
+      }).join('');
   }
   else{
     const subTabs=`<div class='tabs' style='grid-template-columns:repeat(3,1fr)'>${[['mac','Machines','factory'],['cmd','Commandes','truck'],['usr','Équipe & Droits','users']].map(([k,l,i])=>`<button class='tb ${S.ps==k?'on':''}' onclick="S.ps='${k}';RND()">${ic(i,12)} ${l}</button>`).join('')}</div>`;
