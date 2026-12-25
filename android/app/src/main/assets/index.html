@@ -68,6 +68,7 @@ const PERMS=[
   ['cons','Gérer Consommables','Ajouter, modifier & ajuster consommables atelier','layers'],
   ['pdr','Gérer Pièces de Rechange','Entrée, sortie, ajout & édition des pièces PDR','wrench'],
   ['cmd','Suivi des Commandes (BL)','Créer & modifier les commandes clients / BL','truck'],
+  ['pro','Facture Proforma & Devis','Éditer Factures Proforma, clients & tarifs','tag'],
   ['decl','Déclarer la Production','Soumettre des rapports & demandes depuis l\'atelier','plus'],
   ['mac','Piloter les Machines','Basculer l\'état Marche / Arrêt des lignes','factory'],
   ['exp','Export & Synchro Cloud','Export CSV, config Supabase & Google Sheets','cloud'],
@@ -75,8 +76,8 @@ const PERMS=[
   ['usr','Utilisateurs & Permissions','Créer, supprimer & distribuer les droits d\'accès','crown']
 ];
 const ALL_P=PERMS.map(x=>x[0]);
-const ROLE_P={adm:[...ALL_P],mag:['mp','pf_edit','pf_val','cons','pdr','cmd','exp','qr'],cq:['cq','exp','qr'],op:['decl','mac','qr']};
-const ROLE_LBL={adm:'Direction / Admin',mag:'Magasinier',cq:'Contrôleur Qualité',op:'Opérateur'};
+const ROLE_P={adm:[...ALL_P],com:['cmd','pro','exp','qr'],ach:['mp','cons','pdr','exp','qr'],mag:['mp','pf_edit','pf_val','cons','pdr','cmd','exp','qr'],cq:['cq','exp','qr'],op:['decl','mac','qr'],cust:['qr']};
+const ROLE_LBL={adm:'Direction / Admin',com:'Commercial',ach:'Acheteur',mag:'Magasinier',cq:'Contrôleur Qualité',op:'Opérateur',cust:'Personnalisé'};
 const getPerms=u=>!u?[]:u.r=='adm'?[...ALL_P]:(Array.isArray(u.perms)?u.perms:(ROLE_P[u.r]||[]));
 const can=p=>!!(S.u&&(S.u.r=='adm'||getPerms(S.u).includes(p)));
 const hasCustom=u=>u.r!='adm'&&Array.isArray(u.perms)&&JSON.stringify([...u.perms].sort())!==JSON.stringify([...(ROLE_P[u.r]||[])].sort());
@@ -87,7 +88,7 @@ const nNu=v=>String(v??'').toUpperCase().replace(/[^0-9A-Z]/g,'').replace('304L'
 const nDim=v=>String(v??'').toLowerCase().replace(/ø|φ|mm|\s+/g,'').replace(/×|\*/g,'x').replace(/,/g,'.');
 const guessF=d=>{const s=nDim(d);if(!s.includes('x'))return'R';const p=s.split('x');return p[0]===p[1]?'C':'T'};
 const mkRef=(nu,d,ep,s)=>{const n=nNu(nu)||'304',fc=guessF(d),dm=nDim(d),sc=String(s||'N').toUpperCase().startsWith('B')?'B':'N';return`IN${n}-${fc}-${dm}-E${String(ep).replace('.','')}-${sc}`};
-const roleMeta=r=>({mag:{ic:'box',cl:'bl',name:'Magasinier',space:'Espace Magasin & Stocks'},cq:{ic:'shield',cl:'rd',name:'Contrôleur Qualité',space:'Espace Contrôle Qualité'},adm:{ic:'crown',cl:'vi',name:'Direction / Admin',space:'Direction — Accès Complet'},op:{ic:'factory',cl:'gn',name:'Opérateur Production',space:'Espace Production'}}[r]||{ic:'users',cl:'sv',name:'Utilisateur',space:'Espace Travail'});
+const roleMeta=r=>({com:{ic:'truck',cl:'gn',name:'Commercial',space:'Espace Commercial & Ventes'},ach:{ic:'tag',cl:'bl',name:'Acheteur',space:'Espace Achats & Appro.'},mag:{ic:'box',cl:'bl',name:'Magasinier',space:'Espace Magasin & Stocks'},cq:{ic:'shield',cl:'rd',name:'Contrôleur Qualité',space:'Espace Contrôle Qualité'},adm:{ic:'crown',cl:'vi',name:'Direction / Admin',space:'Direction — Accès Complet'},op:{ic:'factory',cl:'gn',name:'Opérateur Production',space:'Espace Production'},cust:{ic:'users',cl:'sv',name:'Personnalisé',space:'Espace Personnalisé'}}[r]||{ic:'users',cl:'sv',name:'Utilisateur',space:'Espace Travail'});
 const catOfSS=ss=>(ss=='bob'||ss=='bref')?'mp':(ss=='con')?'con':(ss=='pdr')?'pdr':(ss=='out')?'out':(ss=='hul')?'hul':'pf';
 const mk=()=>({th:'dark',u:null,tab:'acc',admV:'dir',stkCat:'mp',ss:'bob',ps:'mac',sq:'',sf:'ALL',rq:'',rm:'ALL',wm:'R',wD:'7.93',wP:'',wCur:'DA',wTva:'19',wl:[],ts:{},dirty:[],gsQ:[],gsLast:'',usr:structuredClone(U0),bob:B0.map(x=>({c:x[0],num:x[1],kg:x[2],ep:x[3],l:x[4],nf:x[5],nu:x[5].includes('430')?'430':'304',m:x[6],de:x[7],di:508,ap:/apiram/i.test(x[1])})),tub:T0.map((x,i)=>({id:i+1,nu:String(x[0]),f:FM[x[1]],fc:x[1],d:x[2],ep:x[3],q:x[4],s:x[5]=='B'?'blanc':'noir',pu:x[6],obs:'',ref:`IN${x[0]}-${x[1]}-${x[2].replace(/Ø |×/g,v=>v=='×'?'x':'')}-E${String(x[3]).replace('.','')}-${x[5]}`})),tpol:structuredClone(TPOL0),tol:structuredClone(TOL0),tnc:[],bref:[],cmd:[],con:structuredClone(CON0),pdr:structuredClone(PDR0),out:structuredClone(OUT0),hul:structuredClone(HUL0),mac:structuredClone(MAC0),rep:R0.map((x,i)=>({id:i+1,d1:'20'+x[0],d2:'20'+x[1],op:OPS[x[2]],m:x[3],des:x[4],ep:x[5],nu:x[6],qte:x[7],nc:x[8],dec:x[9]})),val:structuredClone(VAL0),log:[{t:'09:40',x:'Demande sortie Bobine #4 (1200 kg)'},{t:'09:00',x:'Lot V-02 certifié CQ → attente Magasinier'}]});
 let S=JSON.parse(localStorage.getItem(K)||localStorage.getItem('mi_cloud_v5')||localStorage.getItem('mi_cloud_v4')||localStorage.getItem('mi_cloud_v3')||'null')||mk();
@@ -186,13 +187,15 @@ function drawPermsM(){
   const isAdmTarget=_ep.r==='adm';
   om(`${ic('key',16)} Permissions — ${E(u.n)}`,
     `<div class='ks'>Téléphone : <b>${u.p}</b> • mot de passe : <b>${u.p}mi</b></div>`+
-    `<div class='f'><label>Rôle principal</label><select id='prRole' onchange="setPRole(this.value)" ${u.p===S.u.p&&u.r==='adm'?'disabled':''}>${['adm','mag','cq','op'].map(rk=>`<option value='${rk}' ${_ep.r==rk?'selected':''}>${ROLE_LBL[rk]}</option>`).join('')}</select></div>`+
+    `<div class='f'><label>Rôle principal</label><select id='prRole' onchange="setPRole(this.value)" ${u.p===S.u.p&&u.r==='adm'?'disabled':''}>${['adm','com','ach','mag','cq','op','cust'].map(rk=>`<option value='${rk}' ${_ep.r==rk?'selected':''}>${ROLE_LBL[rk]}</option>`).join('')}</select></div>`+
     `<div class='f'><label>Libellé affiché (ex: Opérateur 6813)</label><input id='prLbl' value='${E(_ep.l)}' oninput='_ep.l=this.value'></div>`+
-    `<div class='cr ns'>
+    `<div class='cr wrap'>
       <button class='ch ${isAdmTarget?'on':''}' onclick="setPPreset('all')">Tout (${ALL_P.length})</button>
-      <button class='ch' onclick="setPPreset('mag')">Profil Mag.</button>
-      <button class='ch' onclick="setPPreset('cq')">Profil CQ</button>
-      <button class='ch' onclick="setPPreset('op')">Profil Op.</button>
+      <button class='ch' onclick="setPPreset('com')">Commercial</button>
+      <button class='ch' onclick="setPPreset('ach')">Acheteur</button>
+      <button class='ch' onclick="setPPreset('mag')">Magasinier</button>
+      <button class='ch' onclick="setPPreset('cq')">Qualité CQ</button>
+      <button class='ch' onclick="setPPreset('op')">Opérateur</button>
       <button class='ch rd' onclick="setPPreset('none')">Aucun</button>
     </div>`+
     `<div style='display:flex;flex-direction:column;gap:6px'>${PERMS.map(([k,t,d,i])=>{const on=isAdmTarget||_ep.perms.includes(k);return`<div class='pr-row ${isAdmTarget?'dis':''}' onclick="togPerm('${k}')"><div class='fr' style='min-width:0;flex:1'><div class='ib sm ${on?'bl':'sv'}'>${ic(i,14)}</div><div style='min-width:0'><b style='font-size:10.8px'>${t}</b><div class='ks'>${d}</div></div></div><div class='swi ${isAdmTarget?'lk on':on?'on':''}'></div></div>`}).join('')}</div>`+
@@ -218,8 +221,8 @@ async function mg(id,ok){if(!can('pf_val'))return deny('pf_val');const v=S.val.f
 function mpM(c,sn){const b=S.bob.find(x=>x.c==c),im=can('mp');om(`${sn=='OUT'?'Sortie':'Entrée'} Bobine #${c}`,`<div class='ks'>${E(b.num)} • ${E(b.nf)} • Dispo: <b>${fN(b.kg)} kg</b></div><div class='f'><label>Poids (kg)</label><input id='mq' type='number' value='500' min='1'></div><div class='f'><label>Machine / Motif</label><input id='mm' value='${sn=='OUT'?'Refendeuse 797':'Arrivage'}'></div>${im?`<button class='btn bl bk' onclick="mpX(${c},'${sn}',1)">${ic('ok',15)} Autoriser immédiatement</button>`:`<div class='c rd ks'>${ic('lock',13)} Demande soumise au Magasinier / Admin.</div><button class='btn bl bk' onclick="mpX(${c},'${sn}',0)">${ic('up',15)} Envoyer demande MP</button>`}`)}
 function mpX(c,sn,dir){const kg=+$('mq').value,mo=$('mm').value||'Atelier',b=S.bob.find(x=>x.c==c);if(!(kg>0))return tt('Poids invalide','er');if(dir){if(!can('mp'))return deny('mp');const o=b.kg||1;b.kg=Math.max(0,b.kg+(sn=='OUT'?-kg:kg));b.m=Math.max(0,Math.round(b.m*(b.kg/o)));lg(`${S.u.n}: ${sn=='OUT'?'-':'+'}${kg}kg #${c}`);sv(['bob','log']);if(hasGS()){gsPost({action:'adjustStock',tab:'bob',row:b._row||0,code:b.c,setQty:b.kg,m:b.m,de:b.de,obs:`${sn=='OUT'?'Sortie':'Entrée'} ${kg}kg (${mo})`}).then(r=>{if(r&&r.ok)tt('STOCK BOBINE mis à jour dans Sheets !','gn')})}else tt('Stock mis à jour & synchronisé')}else{S.val.unshift({id:'V-'+String(S.val.length+1).padStart(2,'0'),ty:'MP',st:'ATT_MAG',dt:new Date().toISOString().slice(0,16).replace('T',' '),op:S.u.n,m:mo,code:c,des:`${sn=='OUT'?'Sortie':'Entrée'} #${c} (${b.nf})`,kg,sens:sn});lg(`Demande MP #${c} (${kg}kg) par ${S.u.n}`);sv(['val','log']);tt('Envoyé au Magasinier','in')}cm();RND()}
 function subD(e){e.preventDefault();if(!can('decl'))return deny('decl');const m=$('dm').value,ref=$('dr').value,q=+$('dq').value||0,nc=$('dnc').value||'0',dec=$('ddc').value||'0',bc=+$('db').value||0,bk=+$('dbk').value||0,t=S.tub.find(x=>x.ref==ref),des=t?`${t.f} ${t.d} ×${t.ep} (${t.nu})`:($('ddes').value||'Production'),dt=new Date().toISOString().slice(0,10);S.rep.unshift({id:S.rep.length+1,d1:dt,d2:dt,op:S.u.n,m,des,ep:t?String(t.ep):'',nu:t?t.nu:'',qte:q+' pcs',nc,dec});S.val.unshift({id:'V-'+String(S.val.length+1).padStart(2,'0'),ty:'PF',st:'ATT_CQ',dt:dt+' '+tm(),op:S.u.n,m,ref:t?t.ref:des,des,q,nc,dec});if(bc&&bk>0)S.val.unshift({id:'V-'+String(S.val.length+1).padStart(2,'0'),ty:'MP',st:'ATT_MAG',dt:dt+' '+tm(),op:S.u.n,m,code:bc,des:`Conso Bobine #${bc}`,kg:bk,sens:'OUT'});lg(`Déclaration ${m}: ${des} (${q}) → CQ`);sv(['rep','val','log']);tt('Envoyé au Contrôle Qualité');S.tab='val';RND()}
-function addUsrM(){if(!can('usr'))return deny('usr');om('Nouvel utilisateur',`<div class='f'><label>Nom complet</label><input id='un' placeholder='Ex: Ali Benmohamed'></div><div class='f'><label>Téléphone (identifiant)</label><input id='up' type='tel' placeholder='0551234567'></div><div class='f'><label>Rôle (profil de droits initial)</label><select id='ur'><option value='op'>Opérateur</option><option value='mag'>Magasinier</option><option value='cq'>Contrôleur Qualité</option><option value='adm'>Direction / Admin (Tous droits)</option></select></div><div class='ks'>Mot de passe auto : <b>numéro + mi</b>. Vous pourrez ensuite ajuster ses permissions une par une.</div><button class='btn bl bk' onclick='saveUsr()'>${ic('userP',15)} Créer & Configurer les droits</button>`)}
-function saveUsr(){if(!can('usr'))return deny('usr');const n=$('un').value.trim(),p=$('up').value.replace(/\s+/g,''),r=$('ur').value;if(!n||p.length<8)return tt('Nom et téléphone requis','er');if(S.usr.some(x=>x.p==p))return tt('Numéro déjà existant','er');S.usr.push({p,n,r,l:ROLE_LBL[r],perms:[...(ROLE_P[r]||[])]});lg(`Nouvel utilisateur: ${n} (${ROLE_LBL[r]})`);sv(['usr','log']);cm();tt('Utilisateur ajouté');RND();if(r!=='adm')editPermsM(p)}
+function addUsrM(){if(!can('usr'))return deny('usr');om('Nouvel utilisateur',`<div class='f'><label>Nom complet</label><input id='un' placeholder='Ex: Ali Benmohamed'></div><div class='f'><label>Téléphone (identifiant)</label><input id='up' type='tel' placeholder='0551234567'></div><div class='g2'><div class='f'><label>Rôle (profil de droits initial)</label><select id='ur' onchange="if(!$('ul').dataset.ed)$('ul').value=ROLE_LBL[this.value]||''"><option value='com'>Commercial</option><option value='ach'>Acheteur</option><option value='op'>Opérateur</option><option value='mag'>Magasinier</option><option value='cq'>Contrôleur Qualité</option><option value='cust'>Personnalisé</option><option value='adm'>Direction / Admin (Tous droits)</option></select></div><div class='f'><label>Fonction affichée</label><input id='ul' value='Commercial' oninput="this.dataset.ed='1'" placeholder='Ex: Commercial, Acheteur...'></div></div><div class='ks'>Mot de passe auto : <b>numéro + mi</b>. Après création, vous pourrez activer/désactiver chaque permission individuellement.</div><button class='btn bl bk' onclick='saveUsr()'>${ic('userP',15)} Créer & Configurer les droits</button>`)}
+function saveUsr(){if(!can('usr'))return deny('usr');const n=$('un').value.trim(),p=$('up').value.replace(/\s+/g,''),r=$('ur').value,l=($('ul')?.value||'').trim()||ROLE_LBL[r]||r;if(!n||p.length<8)return tt('Nom et téléphone requis (min 8 chiffres)','er');if(S.usr.some(x=>x.p==p))return tt('Numéro déjà existant','er');S.usr.push({p,n,r,l,perms:[...(ROLE_P[r]||[])]});lg(`Nouvel utilisateur: ${n} (${l})`);sv(['usr','log']);cm();tt('Utilisateur ajouté');RND();if(r!=='adm')editPermsM(p)}
 function delUsr(p){if(!can('usr'))return deny('usr');if(p==S.u.p)return tt('Impossible de supprimer votre compte actif','er');if(!confirm('Supprimer cet utilisateur ?'))return;S.usr=S.usr.filter(x=>x.p!==p);lg(`Utilisateur supprimé (${p})`);sv(['usr','log']);tt('Utilisateur supprimé','in');RND()}
 function cW(){
   const md=S.wm,dn=+($('wd')?.value||S.wD||7.93),q=Math.max(1,+$('wq')?.value||1);
@@ -293,7 +296,7 @@ function initPfItems(){
     cu:x.cu||S.wCur||'DA'
   })):[{des:'TUBE CARRE INOX 304 DIM 25X25X1.2 (6M)',q:1,pu:0,tva:+(S.wTva||19),cu:S.wCur||'DA'}];
 }
-function openProformaM(keepItems){
+function openProformaM(keepItems){if(S.u&&!can('pro'))return deny('pro');
   if(!keepItems)initPfItems();
   const p=S.pro,cl=p.cl||(p.cl={nom:'',adr:'',nif:'',nic:'',rc:'',ai:'',tel:''});
   const clOpts=S.clients.map((c,i)=>`<option value='${i}'>${E(c.nom)}${c.nif?` (NIF:${E(c.nif)})`:''}</option>`).join('');
@@ -1016,6 +1019,21 @@ function accOp(preview){
   +catCard();
 }
 
+function accCustom(){
+  const rm=roleMeta(S.u.r),up=getPerms(S.u);
+  const qas=[];
+  if(can('pro'))qas.push(`<div class='qa' onclick="go('pds');setTimeout(openProformaM,80)"><div class='ib sm gn'>${ic('tag',15)}</div>Proforma</div>`);
+  else qas.push(`<div class='qa' onclick="go('pds')"><div class='ib sm bl'>${ic('scale',15)}</div>Poids</div>`);
+  if(can('cmd'))qas.push(`<div class='qa' onclick="S.tab='rap';S.ps='cmd';RND()"><div class='ib sm gn'>${ic('truck',15)}</div>Commandes</div>`);
+  if(can('mp')||can('pf_edit'))qas.push(`<div class='qa' onclick="goCat('pf')"><div class='ib sm bl'>${ic('box',15)}</div>Stock</div>`);
+  if(can('pdr')||can('cons'))qas.push(`<div class='qa' onclick="goCat('pdr')"><div class='ib sm rd'>${ic('wrench',15)}</div>PDR/Outils</div>`);
+  if(can('qr'))qas.push(`<div class='qa' onclick='openScanner()'><div class='ib sm vi'>${ic('qr',15)}</div>Scanner</div>`);
+  return heroBox(S.u.r,'Bonjour, '+E(S.u.n.split(' ')[0]),`${E(S.u.l)} • <b>${up.length}/${ALL_P.length}</b> permissions actives`,
+    `<div class='g2'>${can('pro')?`<button class='btn gn sm' onclick="go('pds');setTimeout(openProformaM,80)">${ic('tag',14)} Facture Proforma</button>`:`<button class='btn bl sm' onclick="go('stk')">${ic('box',14)} Consulter Stock</button>`}${can('cmd')?`<button class='btn ol sm' onclick="S.tab='rap';S.ps='cmd';RND()">${ic('truck',14)} Commandes (${S.cmd.length})</button>`:`<button class='btn ol sm' onclick="go('pds')">${ic('scale',14)} Calcul Poids</button>`}</div>`)
+  +(qas.length?`<div class='g4'>${qas.slice(0,4).join('')}</div>`:'')
+  +extraRoleSecs()+myPermsBox()+logCard('Activité récente',S.log.slice(0,5));
+}
+
 function accAdm(){
   const sw=`<div class='tabs' style='grid-template-columns:repeat(4,1fr)'>${[['dir','Direction','crown'],['mag','Magasin','box'],['cq','Qualité','shield'],['op','Atelier','factory']].map(([k,l,i])=>`<button class='tb ${S.admV==k?'on':''}' onclick="if(S.admV!='${k}'){pushHist();$('mn').scrollTop=0;S.admV='${k}';sv();RND()}">${ic(i,12)} ${l}</button>`).join('')}</div>`;
   if(S.admV=='mag')return sw+accMag(true);
@@ -1052,7 +1070,7 @@ function RND(fid){
   $('lg').classList.toggle('hd',ok);
   ['hd','mn','nv'].forEach(i=>$(i).classList.toggle('hd',!ok));if(!ok){const sf=$('srFab');if(sf){sf.classList.add('hd');sf.innerHTML='';}}
   if(!ok){
-    const roleGrp=[['adm','Direction / Admin (Tous droits 11/11)'],['mag','Magasinier (MP & Réception PF)'],['cq','Contrôleur Qualité (Visa CQ)'],['op','Opérateurs Production']];
+    const roleGrp=[['adm',`Direction / Admin (Tous droits ${ALL_P.length}/${ALL_P.length})`],['com','Commercial & Ventes'],['ach','Achats & Approvisionnement'],['mag','Magasinier (MP & Réception PF)'],['cq','Contrôleur Qualité (Visa CQ)'],['op','Opérateurs Production'],['cust','Profils Personnalisés']];
     $('lg').innerHTML=`
       <div class='fl'>
         <span class='bg ${hasGS()?'b-gn':hasSB()?'b-bl':'b-sv'}'>${ic(hasGS()?'sheet':'cloud',12)} ${hasGS()?'Sheets 2-sens':hasSB()?'Cloud':'Mode Local'}</span>
@@ -1075,7 +1093,7 @@ function RND(fid){
       </div>
       <div class='st' style='margin:2px 0 -2px'><span class='st-l'>${ic('users',14)} Comptes & Espaces Utilisateurs</span></div>
       <div style='display:flex;flex-direction:column;gap:8px'>
-        ${roleGrp.map(([rk,lbl])=>{const us=S.usr.filter(u=>u.r==rk);if(!us.length)return'';const rm=roleMeta(rk);return`<div class='u-sec ${rm.cl}' style='padding:9px;gap:6px'><div class='ks' style='text-transform:uppercase;letter-spacing:.04em;font-size:8.6px;display:flex;align-items:center;gap:5px'>${ic(rm.ic,12)} ${lbl}</div><div style='display:flex;flex-direction:column;gap:4px'>${us.slice(0,rk=='op'?3:1).map(u=>`<div class='dm' onclick="li('${u.p}','${u.p}mi')"><div class='fr'><div class='ib sm ${rm.cl}'>${ic(rm.ic,14)}</div><div><b style='font-size:11px'>${E(u.n)}</b><div class='ks'>${u.p} • ${u.p}mi</div></div></div><div class='fr'><span class='bg b-${rm.cl}'>${getPerms(u).length}/${ALL_P.length}</span>${ic('chev',14)}</div></div>`).join('')}</div></div>`}).join('')}
+        ${roleGrp.map(([rk,lbl])=>{const us=S.usr.filter(u=>u.r==rk);if(!us.length)return'';const rm=roleMeta(rk);return`<div class='u-sec ${rm.cl}' style='padding:9px;gap:6px'><div class='ks' style='text-transform:uppercase;letter-spacing:.04em;font-size:8.6px;display:flex;align-items:center;gap:5px'>${ic(rm.ic,12)} ${lbl}</div><div style='display:flex;flex-direction:column;gap:4px'>${us.slice(0,rk=='op'?3:10).map(u=>`<div class='dm' onclick="li('${u.p}','${u.p}mi')"><div class='fr'><div class='ib sm ${rm.cl}'>${ic(rm.ic,14)}</div><div><b style='font-size:11px'>${E(u.n)}</b><div class='ks'>${u.p} • ${u.p}mi</div></div></div><div class='fr'><span class='bg b-${rm.cl}'>${getPerms(u).length}/${ALL_P.length}</span>${ic('chev',14)}</div></div>`).join('')}</div></div>`}).join('')}
       </div>`;
     return;
   }
@@ -1089,7 +1107,7 @@ function RND(fid){
   updBackBtn();
 
   if(S.tab=='acc'){
-    m.innerHTML=S.u.r=='mag'?accMag(false):S.u.r=='cq'?accCQ(false):S.u.r=='adm'?accAdm():accOp(false);
+    m.innerHTML=S.u.r=='mag'?accMag(false):S.u.r=='cq'?accCQ(false):S.u.r=='adm'?accAdm():S.u.r=='op'?accOp(false):accCustom();
   }
   else if(S.tab=='stk'){
     let subNav='',bd='';const Q=S.sq.toLowerCase();
