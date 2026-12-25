@@ -522,6 +522,162 @@ function initPfItems(){
     cu:x.cu||S.wCur||'DA'
   })):[{des:'TUBE CARRE INOX 304 DIM 25X25X1.2 (6M)',q:1,pu:0,tva:+(S.wTva||19),cu:S.wCur||'DA'}];
 }
+
+const CQ_PLANS={
+  MP:{
+    code:'ENG 58 – PRO 12 – R (V00)',repCode:'ENG 63 – PRO 12 – R (V00)',title:'Plan de Contrôle — Matière Première (Bobines)',
+    rows:[
+      ['I. Aspect Général','EN 10088-2','-','Visuel','À réception','Exempt de défauts, rayures ou déformations'],
+      ['II. Propriétés Chimiques','EN 10088-2','%','Certificat matière','Chaque lot','304: C≤0.07 Cr 17.5-19.5 Ni 8-10.5 | 316: Cr 16.5-18.5 Mo 2-2.5 Ni 10-13 | 430: C≤0.08 Cr 16-18'],
+      ['III. Propriétés Mécaniques','EN 10088-2','MPa / %','Certificat matière','Chaque lot','Rp0.2: 220-260 | Rm: 304(540-750), 316(530-680), 430(430-600) | A%: 45%(304), 40%(316), 20%(430)'],
+      ['IV. Largeur','ISO 9445-2','mm','Mètre à ruban','À réception','Bord Fraisé ≤ 70 mm • Bord Coupé ≤ 35 mm'],
+      ['IV. Épaisseur (L≤2100)','ISO 9445-2','mm','Micromètre','À réception','0.6-0.8: ±0.05 | 0.8-1.0: ±0.06 | 1.0-1.2: ±0.07 | 1.2-1.5: ±0.08 | 1.5-2.0: ±0.09 | 2.0-2.5: ±0.10 | 2.5-3.0: ±0.12'],
+      ['IV. Poids','EN 10088-2','kg','Balance','À réception','± 20 kg'],
+      ['V. Finition de Surface','EN 10088-1','-','Visuel','À réception','2B: Mat lisse uniforme • 2R: Brillant réfléchissant sans imperfection']
+    ]
+  },
+  TOL:{
+    code:'ENG 59 – PRO 13 – R (V00)',repCode:'ENG 64 – PRO 13 – R (V00)',title:'Plan de Contrôle — Tôle',
+    rows:[
+      ['Forme & État de surface','EN 10088-2','-','Inspection visuelle','Début production','Surface exempte de défauts externes, déformations ou rayures'],
+      ['Largeur (Bord coupé)','ISO 9445-2','mm','Mètre à ruban','Début fardeau','Ep<1.5: +1.5/0 (L=1000) +2.0/0 (L>1000) | 1.5≤Ep<2.5: +2.0/0 (+2.5/0) | 2.5≤Ep<3.5: +3.0/0 (Bord frais <70mm)'],
+      ['Planéité','ISO 9445-2','mm','Mètre à ruban','Si nécessaire','WAV = h / l ≤ 0.03'],
+      ['Longueur','ISO 9445-2','mm','Mètre à ruban','Début de fardeau','Long ≤ 2000mm: -0 / +5mm • Long > 2000mm: -0 / +0.0025 L'],
+      ['Étiquetage & Plastification','Proc. Interne','-','Inspection visuelle','Chaque fardeau','Tôles correctement plastifiées, palettes étiquetées/marquées'],
+      ['Poids','EN 10088-2','kg','Balance','Chaque fardeau','Selon bon de pesée / non spécifié']
+    ]
+  },
+  BREF:{
+    code:'ENG 60 – PRO 14 – R (V00)',repCode:'ENG 65 – PRO 14 – R (V00)',title:'Plan de Contrôle — Bobine Refendue',
+    rows:[
+      ['État de Surface','EN 9445-1','-','Visuel & tactile','Démarrage refendage','Surface exempte de tout défaut visuel extérieur'],
+      ['Largeur (w≤40 / 125 / 250 / 600)','EN 9445-1','mm','Pied à coulisse','Démarrage refendage','0.5≤t<1: +0.25/+0.25/+0.40/+0.70 | 1≤t<1.5: +0.25/+0.30/+0.50/+1.0 | 1.5≤t<2.5: -/+0.40/+0.60/+1.0 | 2.5≤t≤3: -/+0.50/+0.60/+1.2'],
+      ['Découpe de Bobine','Procédure 14','-','Inspection visuelle','Démarrage refendage','Bords dépourvus de bavures de découpe'],
+      ['Cerclage & Étiquetage','Procédure 14','-','Inspection visuelle','Fin d\'opération','Cerclée & étiquetée (Largeur, Épaisseur, Nuance, Poids)']
+    ]
+  },
+  TUB:{
+    code:'ENG 61 – PRO 15 – R (V00)',repCode:'ENG 66 – PRO 15 – R (V00)',title:'Plan de Contrôle — Tube Inox',
+    rows:[
+      ['État de Surface','EN 10217-7','-','Visuel & tactile','Chaque 200 tubes','Exempt de défauts externes/internes (rejet selon EN 10217-7)'],
+      ['Contrôle Soudure NDT','EN 10246-3','-','Eddycheck','Chaque tube','Sélection automatique par la machine (courants de Foucault)'],
+      ['Essai d\'Écrasement / Évasement','EN 10217','-','Presse hydraulique','Tube tech. / 200 tubes','Cordon sans fissure jusqu\'à +30% du diamètre extérieur (Dex)'],
+      ['Diamètre (Rond)','ISO 1127','mm','Pied à coulisse','Chaque 200 tubes','D < 50 mm: ± 0.3 mm • D ≥ 50 mm: ± 0.75 %'],
+      ['Largeur & Hauteur (Carré/Rect)','Procédure 15','mm','Pied à coulisse','Chaque 200 tubes','± 0.2 mm'],
+      ['Longueur','EN 10217-7','mm','Mètre à ruban','Chaque 200 tubes','Standard 6000 mm : +100 / -0 (tolérance atelier -0/+10mm)'],
+      ['Alignement','EN 10217-7','mm','Pied à coulisse','Chaque 200 tubes','Déviation ≤ 0.0015 L'],
+      ['Découpe & Marquage','EN 10217-7','-','Inspection visuelle','Fardeau / 200 tubes','Bords sans bavure • Marquage Ø × Ép × Nuance (si sur OF)']
+    ]
+  }
+};
+function printHtmlDoc(bodyHtml,jobName){
+  const full=`<!DOCTYPE html><html><head><meta charset='UTF-8'><style>body{font-family:Arial,sans-serif;font-size:11px;color:#111;margin:0;padding:12px;background:#FFF}@page{size:A4;margin:10mm}h2,h3{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #334155;padding:5px 6px;text-align:left;vertical-align:top}th{background:#F1F5F9;font-weight:700}.hdr{display:flex;justify-content:space-between;align-items:center;border:1.5px solid #0F172A;padding:8px 10px;margin-bottom:10px}.box{border:1px solid #64748B;padding:7px 9px;margin-top:8px}.sig{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:16px;text-align:center}.sig div{border:1px solid #94A3B8;padding:8px;min-height:52px;font-weight:700}</style></head><body>${bodyHtml}</body></html>`;
+  if(window.AndroidBridge&&typeof window.AndroidBridge.printHtml==='function'){
+    window.AndroidBridge.printHtml(full,jobName||'MaghrebInox');
+    tt('Ouverture de l\'impression / PDF...','gn');
+    return;
+  }
+  om('Aperçu Impression — '+E(jobName||'Document'),`<div style='background:#FFF;color:#111;padding:10px;border-radius:10px;max-height:60vh;overflow:auto;font-size:10.5px'>${bodyHtml}</div><button class='btn bl bk' style='margin-top:8px' onclick='window.print()'>${ic('print',14)} Imprimer / PDF</button>`);
+}
+function cqTypeOfVal(v){
+  if(!v)return'TUB';
+  if(v.ty=='MP'||v.ty=='MP_OF')return'MP';
+  if(v.ofId){const o=S.of.find(x=>x.id===v.ofId);if(o){if(o.prodType=='tol')return'TOL';if(o.prodType=='bref')return'BREF';}}
+  if(/tôle|tole/i.test(v.des||''))return'TOL';
+  if(/refend/i.test(v.des||''))return'BREF';
+  return'TUB';
+}
+function openCqPlanM(k){
+  const tk=k&&CQ_PLANS[k]?k:'TUB',pl=CQ_PLANS[tk];
+  om(`${ic('shield',16)} ${pl.code}`,
+    `<div class='cr wrap' style='margin-bottom:8px'>${[['MP','MP (ENG 58)'],['TOL','Tôle (ENG 59)'],['BREF','Refendue (ENG 60)'],['TUB','Tube (ENG 61)']].map(([x,l])=>`<button class='ch ${tk==x?'on':''}' onclick="openCqPlanM('${x}')">${l}</button>`).join('')}</div>`+
+    `<div class='ks' style='margin-bottom:6px'><b>${E(pl.title)}</b> • Date d'effet : 01/01/2023 • V00</div>`+
+    `<div style='display:flex;flex-direction:column;gap:6px'>${pl.rows.map(r=>`<div class='c' style='padding:8px'><div class='fl'><b style='font-size:11px'>${E(r[0])}</b><span class='bg b-bl'>${E(r[1])}</span></div><div class='ks'>Moyen: <b>${E(r[3])}</b> • Fréq: <b>${E(r[4])}</b></div><div class='ks' style='color:var(--tx);margin-top:3px'>${E(r[5])}</div></div>`).join('')}</div>`+
+    `<button class='btn bl bk' style='margin-top:8px' onclick="printCqPlan('${tk}')">${ic('print',14)} Imprimer Plan de Contrôle</button>`);
+}
+function printCqPlan(tk){
+  const pl=CQ_PLANS[tk]||CQ_PLANS.TUB;
+  const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Système Management Qualité</div><div style='text-align:center'><h3>${E(pl.title)}</h3><b>${E(pl.code)}</b></div><div style='text-align:right'>Date : 01/01/2023<br>Version : 00</div></div>`
+    +`<table><thead><tr><th>Propriété</th><th>Norme</th><th>Unité</th><th>Moyen</th><th>Fréquence</th><th>Performance / Tolérance</th></tr></thead><tbody>${pl.rows.map(r=>`<tr>${r.map(c=>`<td>${E(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  printHtmlDoc(h,'Plan-CQ-'+tk);
+}
+function openCqRepM(valId){
+  const v=S.val.find(x=>x.id===valId);if(!v)return;
+  const tk=cqTypeOfVal(v),pl=CQ_PLANS[tk],cr=v.cqRep||{};
+  let flds='';
+  if(tk=='MP'){
+    flds=`<div class='g2'><div class='f'><label>Aspect Général</label><input id='cr1' value='${E(cr.c1||'Conforme')}'></div><div class='f'><label>Prop. Chimiques (Cert.)</label><input id='cr2' value='${E(cr.c2||'Conforme EN 10088-2')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Prop. Mécaniques</label><input id='cr3' value='${E(cr.c3||'Conforme')}'></div><div class='f'><label>Finition Surface (2B/2R)</label><input id='cr4' value='${E(cr.c4||'2B Conforme')}'></div></div>`
+      +`<div class='g3'><div class='f'><label>Largeur mesurée (mm)</label><input id='cr5' value='${E(cr.c5||'Conforme')}'></div><div class='f'><label>Épaisseur mesurée (mm)</label><input id='cr6' value='${E(cr.c6||'Conforme')}'></div><div class='f'><label>Poids mesuré (kg)</label><input id='cr7' value='${E(cr.c7||String(v.kg||''))}'></div></div>`;
+  }else if(tk=='TOL'){
+    flds=`<div class='g2'><div class='f'><label>Largeur / Longueur (mm)</label><input id='cr1' value='${E(cr.c1||'Conforme ISO 9445-2')}'></div><div class='f'><label>État de surface</label><input id='cr2' value='${E(cr.c2||'Conforme')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Planéité (WAV ≤ 0.03)</label><input id='cr3' value='${E(cr.c3||'Conforme')}'></div><div class='f'><label>Plastification & Découpe</label><input id='cr4' value='${E(cr.c4||'Conforme')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Cerclage & Étiquetage</label><input id='cr5' value='${E(cr.c5||'Conforme')}'></div><div class='f'><label>Nb Tôles / Poids</label><input id='cr6' value='${E(cr.c6||String(v.q||''))}'></div></div>`;
+  }else if(tk=='BREF'){
+    flds=`<div class='g2'><div class='f'><label>Largeur mesurée (mm)</label><input id='cr1' value='${E(cr.c1||'Conforme EN 9445-1')}'></div><div class='f'><label>Découpe (sans bavures)</label><input id='cr2' value='${E(cr.c2||'Conforme')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>État de surface</label><input id='cr3' value='${E(cr.c3||'Conforme')}'></div><div class='f'><label>Cerclage & Étiquetage</label><input id='cr4' value='${E(cr.c4||'Conforme')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Poids (kg)</label><input id='cr5' value='${E(cr.c5||String(v.q||v.kg||''))}'></div><div class='f'><label>Conformité</label><input id='cr6' value='${E(cr.c6||'Conforme')}'></div></div>`;
+  }else{
+    flds=`<div class='g2'><div class='f'><label>État de Surface</label><input id='cr1' value='${E(cr.c1||'Exempt défaut visuel')}'></div><div class='f'><label>Dimension & Forme (Ø/A×B)</label><input id='cr2' value='${E(cr.c2||'Conforme ISO 1127')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Longueur (6000 -0/+10 mm)</label><input id='cr3' value='${E(cr.c3||'6000 mm')}'></div><div class='f'><label>Essai d\'évasement (+30% Dex)</label><input id='cr4' value='${E(cr.c4||'Conforme')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Alignement (≤0.0015L) & Découpe</label><input id='cr5' value='${E(cr.c5||'Sans bavure')}'></div><div class='f'><label>Soudage NDT (Eddycheck)</label><input id='cr6' value='${E(cr.c6||'OK Eddycheck')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Finition & Marquage</label><input id='cr7' value='${E(cr.c7||'Conforme')}'></div><div class='f'><label>Cerclage & Étiquetage</label><input id='cr8' value='${E(cr.c8||'Conforme')}'></div></div>`;
+  }
+  om(`${ic('shield',16)} ${pl.repCode}`,
+    `<div class='fl ks' style='margin-bottom:6px'><span><b>${E(v.des)}</b> • ${v.id}</span><button type='button' class='hb' onclick="openCqPlanM('${tk}')">${ic('shield',11)} Plan CQ</button></div>`
+    +flds
+    +`<div class='f'><label>Remarque Contrôle Qualité</label><input id='crNt' value='${E(cr.nt||'')}'></div>`
+    +`<div class='g2'><button class='btn gn bk' onclick="saveCqRep('${v.id}')">${ic('ok',14)} Enregistrer</button><button class='btn bl bk' onclick="saveCqRep('${v.id}',1)">${ic('print',14)} Enreg. & Imprimer</button></div>`);
+}
+function saveCqRep(valId,doPrint){
+  const v=S.val.find(x=>x.id===valId);if(!v)return;
+  v.cqRep={tk:cqTypeOfVal(v),dt:new Date().toISOString().slice(0,10),by:S.u.n,c1:$('cr1')?.value||'',c2:$('cr2')?.value||'',c3:$('cr3')?.value||'',c4:$('cr4')?.value||'',c5:$('cr5')?.value||'',c6:$('cr6')?.value||'',c7:$('cr7')?.value||'',c8:$('cr8')?.value||'',nt:$('crNt')?.value||''};
+  sv(['val']);cm();tt('Rapport CQ enregistré','gn');
+  if(doPrint)printCqRepDirect(valId);else RND();
+}
+function printCqRepDirect(valId){
+  const v=S.val.find(x=>x.id===valId);if(!v)return;
+  const tk=cqTypeOfVal(v),pl=CQ_PLANS[tk],cr=v.cqRep||{};
+  const rows=tk=='MP'
+    ?[['I. Aspect Général',cr.c1||''],['II. Propriétés chimiques',cr.c2||''],['III. Propriétés mécaniques',cr.c3||''],['IV. Largeur (mm)',cr.c5||''],['IV. Épaisseur (mm)',cr.c6||''],['IV. Poids (kg)',cr.c7||v.kg||''],['V. Finition de surface',cr.c4||'']]
+    :tk=='TOL'
+    ?[['Largeur / Longueur',cr.c1||''],['État de surface',cr.c2||''],['Planéité (WAV≤0.03)',cr.c3||''],['Plastification & Découpe',cr.c4||''],['Cerclage & Étiquetage',cr.c5||''],['Nombre tôles / Poids',cr.c6||v.q||''],['Non Conforme / Déchets',`${v.nc||0} / ${v.dec||0}`]]
+    :tk=='BREF'
+    ?[['Largeur mesurée',cr.c1||''],['Découpe',cr.c2||''],['État de surface',cr.c3||''],['Cerclage & Étiquetage',cr.c4||''],['Poids (kg)',cr.c5||v.q||v.kg||''],['Conformité',cr.c6||'']]
+    :[['État de surface',cr.c1||''],['Dimension et forme',cr.c2||''],['Longueur (6000mm)',cr.c3||''],['Essai d\'évasement (+30% Dex)',cr.c4||''],['Alignement & Découpe',cr.c5||''],['Soudage NDT (Eddycheck)',cr.c6||''],['Finition & Marquage',cr.c7||''],['Cerclage & Étiquetage',cr.c8||''],['Non Conforme / Déchets',`${v.nc||0} / ${v.dec||0}`]];
+  const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Service Qualité</div><div style='text-align:center'><h3>RAPPORT DE CONTRÔLE</h3><b>${E(pl.repCode)}</b></div><div style='text-align:right'>Date : ${E(cr.dt||v.dt)}<br>Lot : <b>${E(v.id)}</b></div></div>`
+    +`<div class='box'><b>Article / Bobine :</b> ${E(v.des)} • <b>Machine :</b> ${E(v.m||'-')} • <b>Opérateur :</b> ${E(v.op||'-')} • <b>Statut :</b> ${E(vStLbl(v.st))}</div>`
+    +`<table><thead><tr><th>Caractéristique</th><th>Résultat / Mesure</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${E(r[0])}</b></td><td>${E(r[1])}</td></tr>`).join('')}</tbody></table>`
+    +(cr.nt?`<div class='box'><b>Remarque :</b> ${E(cr.nt)}</div>`:'')
+    +`<div class='sig'><div>Opérateur<br><br>${E(v.op||'')}</div><div>Visa Responsable Qualité<br><br>${E(v.cq||cr.by||'')}</div><div>Visa Magasinier<br><br>${E(v.mag||'')}</div></div>`;
+  printHtmlDoc(h,'Rapport-CQ-'+v.id);
+}
+function printOfDirect(ofId){
+  const o=S.of.find(x=>x.id===ofId);if(!o)return;
+  const ptLbl={tub:'Tubes Inox',tol:'Tôles Inox',bref:'Bobines Refendues'}[o.prodType||'tub']||'Production';
+  const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Direction de Production</div><div style='text-align:center'><h2>ORDRE DE FABRICATION</h2><b>${E(o.id)}</b></div><div style='text-align:right'>Date : <b>${E(o.dt)}</b><br>Priorité : <b>${E(o.prio||'Normale')}</b></div></div>`
+    +`<table><tbody><tr><th>Machine / Ligne</th><td>${E(o.m)}</td><th>Type de fabrication</th><td>${E(ptLbl)}</td></tr><tr><th>Opérateur assigné</th><td>${E(o.op)}</td><th>Émis par</th><td>${E(o.by)}</td></tr><tr><th>Produit / Désignation</th><td><b>${E(o.des)}</b></td><th>Quantité cible</th><td><b>${o.qCible} ${o.prodType=='bref'?'kg':o.prodType=='tol'?'F':'pcs'}</b></td></tr><tr><th>Matière 1ère (MP)</th><td>${E(o.mpLbl||'Non spécifiée')}</td><th>Poids MP demandé</th><td>${o.mpKg||0} kg</td></tr></tbody></table>`
+    +(o.cons&&o.cons.length?`<div class='box'><b>Consommables assignés :</b><table><thead><tr><th>Réf</th><th>Désignation</th><th>Quantité</th><th>Statut</th></tr></thead><tbody>${o.cons.map(x=>`<tr><td>${E(x.ref||'-')}</td><td>${E(x.n)}</td><td>${x.q} ${E(x.u)}</td><td>${x.out?'Sorti du stock':'À sortir'}</td></tr>`).join('')}</tbody></table></div>`:'')
+    +(o.note?`<div class='box'><b>Instructions / Observations :</b> ${E(o.note)}</div>`:'')
+    +`<div class='sig'><div>Chef de Production<br><br>${E(o.by||'')}</div><div>Magasinier & CQ (MP)<br><br></div><div>Opérateur<br><br>${E(o.op||'')}</div></div>`;
+  printHtmlDoc(h,'OF-'+o.id);
+}
+function printProdRepDirect(ofId){
+  const o=S.of.find(x=>x.id===ofId);if(!o)return;
+  const pfV=o.pfValId?S.val.find(v=>v.id===o.pfValId):null;
+  const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Rapport d'Atelier</div><div style='text-align:center'><h2>RAPPORT DE PRODUCTION</h2><b>${E(o.id)}</b></div><div style='text-align:right'>Date : <b>${E(o.dt)}</b><br>Machine : <b>${E(o.m)}</b></div></div>`
+    +`<table><tbody><tr><th>Produit / Désignation</th><td><b>${E(o.des)}</b></td><th>Opérateur</th><td>${E(o.op)}</td></tr><tr><th>Quantité Cible</th><td>${o.qCible}</td><th>Quantité Produite OK</th><td><b>${o.qOk||0}</b></td></tr><tr><th>Non Conforme (NC)</th><td>${E(o.nc||'0')}</td><th>Déchets</th><td>${E(o.dec||'0 kg')}</td></tr><tr><th>Matière 1ère utilisée</th><td>${E(o.mpLbl||'-')} (${o.mpKg||0} kg)</td><th>Statut CQ / Stock</th><td>${E(o.st)}</td></tr></tbody></table>`
+    +(o.note?`<div class='box'><b>Observations :</b> ${E(o.note)}</div>`:'')
+    +`<div class='sig'><div>Opérateur<br><br>${E(o.op||'')}</div><div>Contrôle Qualité<br><br>${E(pfV&&pfV.cq?pfV.cq:'')}</div><div>Magasinier<br><br>${E(pfV&&pfV.mag?pfV.mag:'')}</div></div>`;
+  printHtmlDoc(h,'Rapport-Prod-'+o.id);
+}
+function printAllRepDirect(){
+  const L=S.rep.filter(x=>(S.rm=='ALL'||x.m==S.rm)&&(!S.rq||`${x.op} ${x.des} ${x.m}`.toLowerCase().includes(S.rq.toLowerCase())));
+  const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b></div><div style='text-align:center'><h3>RAPPORTS DE PRODUCTION</h3></div><div style='text-align:right'>Date : ${new Date().toISOString().slice(0,10)}<br>Total : ${L.length}</div></div>`
+    +`<table><thead><tr><th>Date</th><th>Machine</th><th>Opérateur</th><th>Désignation</th><th>Qté</th><th>NC</th><th>Déchets</th></tr></thead><tbody>${L.map(r=>`<tr><td>${E(r.d1)}</td><td>${E(r.m)}</td><td>${E(r.op)}</td><td>${E(r.des)}</td><td>${E(r.qte)}</td><td>${E(r.nc)}</td><td>${E(r.dec)}</td></tr>`).join('')}</tbody></table>`;
+  printHtmlDoc(h,'Rapports-Production');
+}
+
 function openProformaM(keepItems){if(S.u&&!can('pro'))return deny('pro');
   if(!keepItems)initPfItems();
   const p=S.pro,cl=p.cl||(p.cl={nom:'',adr:'',nif:'',nic:'',rc:'',ai:'',tel:''});
@@ -1431,7 +1587,7 @@ function RND(fid){
   }
   else if(S.tab=='val'){
     const canCQ=can('cq'),canVal=can('pf_val');
-    m.innerHTML=`<div class='c bl ks'><div class='fr'><div class='ib sm bl'>${ic('shield',14)}</div><div><b>Circuit de validation :</b> MP & stock gérés par les titulaires des droits <b>MP / Validation</b> • PF réceptionné après visa <b>Contrôle Qualité</b> (Admin possède tous les droits).</div></div></div>`
+    m.innerHTML=`<div class='c bl ks'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('shield',14)}</div><div><b>Circuit de validation :</b> MP & PF certifiés selon <b>ENG 58–61</b> avant entrée/sortie stock.</div></div><button class='hb' onclick="openCqPlanM('TUB')">${ic('shield',12)} Plans CQ</button></div></div>`
     +S.val.map(v=>{
       let a='';
       if(v.ty=='MP_OF'&&v.st!='VALIDE'&&v.st!='REJETE'){
@@ -1443,7 +1599,7 @@ function RND(fid){
         :(v.st=='OK_CQ'||v.st=='ATT_MAG')&&canVal?`<div class='g2' style='margin-top:7px'><button class='btn gn sm' onclick="mg('${v.id}',1)">${ic('ok',13)} Valider & Sheets</button><button class='btn rd sm' onclick="mg('${v.id}',0)">${ic('x',13)} Refuser</button></div>`
         :v.st!='VALIDE'&&v.st!='REJETE'?`<div class='ks' style='margin-top:5px'>${ic('lock',12)} Attente : <b>${v.st=='ATT_CQ'?'Contrôleur Qualité / Admin':'Magasinier / Admin'}</b></div>`:'';
       }
-      return`<div class='c ${v.st=='REJETE'?'rd':v.st=='OK_CQ'?'bl':''}'><div class='fl'><div class='fr'><div class='ib sm ${v.st=='VALIDE'?'gn':v.st=='REJETE'?'rd':'bl'}'>${ic(v.ty=='PF'?'tube':'coil',14)}</div><b style='font-size:11px'>${v.id} • ${v.ty} (${v.m})</b></div><span class='bg ${vStCls(v.st)}'>${vStLbl(v.st)}</span></div><div style='font-size:11.3px;font-weight:700;margin-top:5px'>${E(v.des)}</div><div class='ks'>${v.dt} • ${E(v.op)} • ${v.ty=='PF'?`Qté <b>${v.q}</b> | NC ${v.nc} | Déch ${v.dec}`:`<b>${v.kg} kg</b>`}</div>${v.cq?`<div class='ks'>CQ: <b>${E(v.cq)}</b> ${v.mag?`• Mag: <b>${E(v.mag)}</b>`:''}</div>`:''}${a}</div>`;
+      return`<div class='c ${v.st=='REJETE'?'rd':v.st=='OK_CQ'?'bl':''}'><div class='fl'><div class='fr'><div class='ib sm ${v.st=='VALIDE'?'gn':v.st=='REJETE'?'rd':'bl'}'>${ic(v.ty=='PF'?'tube':'coil',14)}</div><b style='font-size:11px'>${v.id} • ${v.ty} (${v.m})</b></div><span class='bg ${vStCls(v.st)}'>${vStLbl(v.st)}</span></div><div style='font-size:11.3px;font-weight:700;margin-top:5px'>${E(v.des)}</div><div class='ks'>${v.dt} • ${E(v.op)} • ${v.ty=='PF'?`Qté <b>${v.q}</b> | NC ${v.nc} | Déch ${v.dec}`:`<b>${v.kg} kg</b>`}</div>${v.cq?`<div class='ks'>CQ: <b>${E(v.cq)}</b> ${v.mag?`• Mag: <b>${E(v.mag)}</b>`:''}</div>`:''}<div class='fr' style='margin-top:5px'><button class='hb' onclick="openCqRepM('${v.id}')">${ic('shield',11)} Rapport CQ</button><button class='hb' onclick="printCqRepDirect('${v.id}')">${ic('print',11)} Impr. CQ</button></div>${a}</div>`;
     }).join('');
   }
   else if(S.tab=='pds'){
@@ -1488,7 +1644,7 @@ function RND(fid){
     const stCls={ATT_MP:'b-sv',EN_COURS:'b-bl',ATT_CQ:'b-rd',OK_CQ:'b-gn',TERMINE:'b-gn',REJETE:'b-rd'};
     const f=window._ofF||'ALL';
     const L=S.of.filter(o=>f=='ALL'||o.st==f);
-    m.innerHTML=`<div class='c bl'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('clip',15)}</div><div><b style='font-size:12px'>Ordres de Fabrication (OF)</b><div class='ks'>Chef Prod. → MP (Mag + CQ) → Production → CQ PF → Stock</div></div></div><div class='fr'>${canOF?`<button class='btn bl sm' onclick='newOfM()'>${ic('plus',13)} Nouvel OF</button>`:''}${canDecl?`<button class='hb' onclick='freeDeclM()'>${ic('plus',12)} Libre</button>`:''}</div></div></div>`
+    m.innerHTML=`<div class='c bl'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('clip',15)}</div><div><b style='font-size:12px'>Ordres de Fabrication (OF)</b><div class='ks'>Chef Prod. → MP (Mag + CQ) → Production → CQ PF → Stock</div></div></div><div class='fr'><button class='hb' onclick="openCqPlanM('TUB')">${ic('shield',12)} Plan CQ</button>${canOF?`<button class='btn bl sm' onclick='newOfM()'>${ic('plus',13)} Nouvel OF</button>`:''}${canDecl?`<button class='hb' onclick='freeDeclM()'>${ic('plus',12)} Libre</button>`:''}</div></div></div>`
       +`<div class='sub-panel'><div class='cr wrap'>${[['ALL',`Tous (${S.of.length})`],['ATT_MP',`Att. MP (${S.of.filter(x=>x.st=='ATT_MP').length})`],['EN_COURS',`En cours (${S.of.filter(x=>x.st=='EN_COURS').length})`],['ATT_CQ',`Att. CQ (${S.of.filter(x=>x.st=='ATT_CQ').length})`],['TERMINE',`Stock (${S.of.filter(x=>x.st=='TERMINE').length})`]].map(([k,l])=>`<button class='ch ${f==k?'on':''}' onclick="window._ofF='${k}';RND()">${l}</button>`).join('')}</div></div>`
       +(!L.length?`<div class='c ks'>Aucun Ordre de Fabrication pour ce filtre.${canOF?' Appuyez sur <b>+ Nouvel OF</b> pour envoyer un ordre aux opérateurs.':''}</div>`:'')
       +L.map(o=>{
@@ -1516,7 +1672,7 @@ function RND(fid){
           +(o.cons&&o.cons.length?`<div class='ks' style='margin-top:3px'>Consom. : ${o.cons.map(x=>`<span class='bg ${x.out?'b-gn':'b-sv'}'>${E(x.n)} ×${x.q}</span>`).join(' ')}</div>`:'')
           +(o.note?`<div class='ks'><i>${E(o.note)}</i></div>`:'')
           +acts
-          +`<div class='fr' style='margin-top:6px'><button class='hb' onclick="ofConM('${o.id}')">${ic('layers',12)} Consommables (${o.cons?o.cons.length:0})</button>${o.cons&&o.cons.some(x=>!x.out)&&(can('cons')||can('pf_val'))?`<button class='hb' style='border-color:var(--gn);color:var(--gn)' onclick="withdrawOfCons('${o.id}')">${ic('up',12)} Sortir Consom.</button>`:''}</div>`
+          +`<div class='fr' style='margin-top:6px;flex-wrap:wrap'><button class='hb' onclick="printOfDirect('${o.id}')">${ic('print',12)} Impr. OF</button><button class='hb' onclick="printProdRepDirect('${o.id}')">${ic('print',12)} Impr. Rapport</button><button class='hb' onclick="ofConM('${o.id}')">${ic('layers',12)} Consom. (${o.cons?o.cons.length:0})</button>${o.cons&&o.cons.some(x=>!x.out)&&(can('cons')||can('pf_val'))?`<button class='hb' style='border-color:var(--gn);color:var(--gn)' onclick="withdrawOfCons('${o.id}')">${ic('up',12)} Sortir</button>`:''}</div>`
           +`</div>`;
       }).join('');
   }
@@ -1550,7 +1706,7 @@ function RND(fid){
     }
     else{
       const L=S.rep.filter(x=>(S.rm=='ALL'||x.m==S.rm)&&(!S.rq||`${x.op} ${x.des} ${x.m}`.toLowerCase().includes(S.rq.toLowerCase())));
-      m.innerHTML=subTabs+`<div class='c'><div class='st'><span class='st-l'>${ic('factory',14)} Parc Machines (${S.mac.length})</span><span class='ks'>${can('mac')?'Appuyer pour basculer':'Lecture seule'}</span></div>${S.mac.map(x=>`<div class='li-row' style='align-items:center'><img class='th sm' src='${IMG[x.img]}'><div style='flex:1'><b style='font-size:11.2px'>${E(x.n)}</b><div class='ks'>${E(x.t)}</div></div><button class='bg ${x.st=='Marche'?'b-gn':'b-rd'}' style='cursor:pointer' onclick="tM('${x.id}')">${x.st}</button></div>`).join('')}</div><div class='fl'><b style='font-size:11px'>Rapports (${L.length})</b>${can('exp')?`<button class='hb' onclick="csv([['Début','Fin','Op','Mach','Dés','Ep','Nu','Qté','NC','Déch'],...S.rep.map(r=>[r.d1,r.d2,r.op,r.m,r.des,r.ep,r.nu,r.qte,r.nc,r.dec])],'rapports.csv')">${ic('dl',12)} CSV</button>`:''}</div><div class='cr ns'>${['ALL','6812A','6812B','6813','797','311'].map(k=>`<button class='ch ${S.rm==k?'on':''}' onclick="S.rm='${k}';RND()">${k=='ALL'?'Toutes':k}</button>`).join('')}</div>`+L.map(r=>`<div class='c'><div class='fl'><b style='font-size:11px'>${E(r.des)} ${r.ep?`(${r.ep}mm)`:''}</b><span class='bg b-sv'>${r.m}</span></div><div class='ks'>${r.d1} • ${E(r.op)} • <b>${E(r.qte)}</b></div><div class='ks'>NC: <b style='color:var(--rd)'>${E(r.nc)}</b> • Déch: <b>${E(r.dec)}</b></div></div>`).join('');
+      m.innerHTML=subTabs+`<div class='c'><div class='st'><span class='st-l'>${ic('factory',14)} Parc Machines (${S.mac.length})</span><span class='ks'>${can('mac')?'Appuyer pour basculer':'Lecture seule'}</span></div>${S.mac.map(x=>`<div class='li-row' style='align-items:center'><img class='th sm' src='${IMG[x.img]}'><div style='flex:1'><b style='font-size:11.2px'>${E(x.n)}</b><div class='ks'>${E(x.t)}</div></div><button class='bg ${x.st=='Marche'?'b-gn':'b-rd'}' style='cursor:pointer' onclick="tM('${x.id}')">${x.st}</button></div>`).join('')}</div><div class='fl'><b style='font-size:11px'>Rapports (${L.length})</b><div class='fr'><button class='hb' onclick='printAllRepDirect()'>${ic('print',12)} Impr. Rapports</button>${can('exp')?`<button class='hb' onclick="csv([['Début','Fin','Op','Mach','Dés','Ep','Nu','Qté','NC','Déch'],...S.rep.map(r=>[r.d1,r.d2,r.op,r.m,r.des,r.ep,r.nu,r.qte,r.nc,r.dec])],'rapports.csv')">${ic('dl',12)} CSV</button>`:''}</div></div><div class='cr ns'>${['ALL','6812A','6812B','6813','797','311'].map(k=>`<button class='ch ${S.rm==k?'on':''}' onclick="S.rm='${k}';RND()">${k=='ALL'?'Toutes':k}</button>`).join('')}</div>`+L.map(r=>`<div class='c'><div class='fl'><b style='font-size:11px'>${E(r.des)} ${r.ep?`(${r.ep}mm)`:''}</b><span class='bg b-sv'>${r.m}</span></div><div class='ks'>${r.d1} • ${E(r.op)} • <b>${E(r.qte)}</b></div><div class='ks'>NC: <b style='color:var(--rd)'>${E(r.nc)}</b> • Déch: <b>${E(r.dec)}</b></div></div>`).join('');
     }
   }
   updSrFab();if(fid){srO[fid]=true;const e=$(fid);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(x){}}}
