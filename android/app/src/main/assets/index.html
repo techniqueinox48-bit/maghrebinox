@@ -90,7 +90,7 @@ const catOfSS=ss=>(ss=='bob'||ss=='bref')?'mp':(ss=='con')?'con':(ss=='pdr')?'pd
 const mk=()=>({th:'dark',u:null,tab:'acc',admV:'dir',stkCat:'mp',ss:'bob',ps:'mac',sq:'',sf:'ALL',rq:'',rm:'ALL',wm:'R',wD:'7.93',wP:'',wCur:'DA',wTva:'19',wl:[],ts:{},dirty:[],gsQ:[],gsLast:'',usr:structuredClone(U0),bob:B0.map(x=>({c:x[0],num:x[1],kg:x[2],ep:x[3],l:x[4],nf:x[5],nu:x[5].includes('430')?'430':'304',m:x[6],de:x[7],di:508,ap:/apiram/i.test(x[1])})),tub:T0.map((x,i)=>({id:i+1,nu:String(x[0]),f:FM[x[1]],fc:x[1],d:x[2],ep:x[3],q:x[4],s:x[5]=='B'?'blanc':'noir',pu:x[6],obs:'',ref:`IN${x[0]}-${x[1]}-${x[2].replace(/Ø |×/g,v=>v=='×'?'x':'')}-E${String(x[3]).replace('.','')}-${x[5]}`})),tpol:structuredClone(TPOL0),tol:structuredClone(TOL0),tnc:[],bref:[],cmd:[],con:structuredClone(CON0),pdr:structuredClone(PDR0),mac:structuredClone(MAC0),rep:R0.map((x,i)=>({id:i+1,d1:'20'+x[0],d2:'20'+x[1],op:OPS[x[2]],m:x[3],des:x[4],ep:x[5],nu:x[6],qte:x[7],nc:x[8],dec:x[9]})),val:structuredClone(VAL0),log:[{t:'09:40',x:'Demande sortie Bobine #4 (1200 kg)'},{t:'09:00',x:'Lot V-02 certifié CQ → attente Magasinier'}]});
 let S=JSON.parse(localStorage.getItem(K)||localStorage.getItem('mi_cloud_v5')||localStorage.getItem('mi_cloud_v4')||localStorage.getItem('mi_cloud_v3')||'null')||mk();
 ['usr','tpol','tnc','bref','cmd','pdr','gsQ','ts','dirty'].forEach(k=>{if(!S[k])S[k]=(k=='usr'?structuredClone(U0):k=='tpol'?structuredClone(TPOL0):k=='pdr'?structuredClone(PDR0):k=='ts'?{}:[])});
-if(!S.ps)S.ps='mac';if(!S.admV)S.admV='dir';if(!S.stkCat)S.stkCat=catOfSS(S.ss||'bob');if(!S.wCur)S.wCur='DA';if(!S.wD)S.wD='7.93';if(S.wP===undefined)S.wP='';if(!Array.isArray(S.wl))S.wl=[];delete S.wTax;if(S.wTva===undefined||S.wTva==='')S.wTva='19';
+if(!S.ps)S.ps='mac';if(!S.admV)S.admV='dir';if(!S.stkCat)S.stkCat=catOfSS(S.ss||'bob');if(!S.wCur)S.wCur='DA';if(!S.wD)S.wD='7.93';if(S.wP===undefined)S.wP='';if(!Array.isArray(S.wl))S.wl=[];delete S.wTax;if(S.wTva===undefined||S.wTva==='')S.wTva='19';if(!Array.isArray(S.clients))S.clients=[];if(!S.pro)S.pro={num:'00001/26',dt:new Date().toISOString().slice(0,10),bl:'',pay:'CHEQUE OU VIREMENT',cl:{nom:'',adr:'',nif:'',nic:'',rc:'',ai:'',tel:''}};
 const syncMe=()=>{if(!S.u)return;const f=S.usr.find(x=>x.p===S.u.p);if(f)S.u={p:f.p,n:f.n,r:f.r,l:f.l,perms:f.perms?([...f.perms]):undefined};};syncMe();
 let SB=JSON.parse(localStorage.getItem(CK)||'null')||DEFAULT_SB;
 let GS=JSON.parse(localStorage.getItem(GK)||'null')||DEFAULT_GS;if(!GS.sheetId)GS.sheetId=DEFAULT_GS.sheetId;
@@ -216,19 +216,20 @@ function cW(){
   const r=tvaR/100;
   S.wD=String(dn);S.wP=rawP;S.wCur=cur;S.wTva=String(tvaR);
   localStorage.setItem(K,JSON.stringify(S));
-  let u=0,km=0,surf=0,len=0,nf='';
-  if(md=='R'){const D=+$('wa').value||0,e=+$('we').value||0,L=+$('wl').value||0;km=Math.max(0,Math.PI*(D-e)*e*dn/1e3);u=km*L;nf=`Développé 797: ${fN(Math.max(0,Math.PI*(D-e)),1)} mm`}
-  else if(md=='C'){const A=+$('wa').value||0,e=+$('we').value||0,L=+$('wl').value||0;km=Math.max(0,4*(A-e)*e*dn/1e3);u=km*L;nf=`Développé 797: ${fN(Math.max(0,4*(A-e)),1)} mm`}
-  else if(md=='T'){const A=+$('wa').value||0,B=+$('wb').value||0,e=+$('we').value||0,L=+$('wl').value||0;km=Math.max(0,2*(A+B-2*e)*e*dn/1e3);u=km*L;nf=`Développé 797: ${fN(Math.max(0,2*(A+B-2*e)),1)} mm`}
-  else if(md=='S'){const A=(+$('wa').value||0)/1e3,B=(+$('wb').value||0)/1e3,e=+$('we').value||0;surf=Math.max(0,A*B);u=surf*e*dn;nf=`${fN(surf,2)} m² • ${u>0?fN(1e3/u,1):0} F/tonne`}
-  else{const la=+$('wa').value||0,e=+$('we').value||0,kg=Math.max(0,+$('wb').value||0);len=(e>0&&la>0&&dn>0)?kg/(e*(la/1e3)*dn):0;const od=Math.sqrt(508*508+4*len*e*1e3/Math.PI);u=kg;nf=`Long: ${fN(len,1)} m • Ø ext: ${fN(isFinite(od)?od:508,0)} mm`}
+  const nuTxt=dn==7.71?'430':dn==7.98?'316':'304';
+  let u=0,km=0,surf=0,len=0,nf='',des='';
+  if(md=='R'){const D=+$('wa').value||0,e=+$('we').value||0,L=+$('wl').value||0;km=Math.max(0,Math.PI*(D-e)*e*dn/1e3);u=km*L;nf=`Développé 797: ${fN(Math.max(0,Math.PI*(D-e)),1)} mm`;des=`TUBE ROND INOX ${nuTxt} DIM Ø${D}X${e} (${L}M)`}
+  else if(md=='C'){const A=+$('wa').value||0,e=+$('we').value||0,L=+$('wl').value||0;km=Math.max(0,4*(A-e)*e*dn/1e3);u=km*L;nf=`Développé 797: ${fN(Math.max(0,4*(A-e)),1)} mm`;des=`TUBE CARRE INOX ${nuTxt} DIM ${A}X${A}X${e} (${L}M)`}
+  else if(md=='T'){const A=+$('wa').value||0,B=+$('wb').value||0,e=+$('we').value||0,L=+$('wl').value||0;km=Math.max(0,2*(A+B-2*e)*e*dn/1e3);u=km*L;nf=`Développé 797: ${fN(Math.max(0,2*(A+B-2*e)),1)} mm`;des=`TUBE RECT INOX ${nuTxt} DIM ${A}X${B}X${e} (${L}M)`}
+  else if(md=='S'){const A=+$('wa').value||0,B=+$('wb').value||0,e=+$('we').value||0;surf=Math.max(0,(A/1e3)*(B/1e3));u=surf*e*dn;nf=`${fN(surf,2)} m² • ${u>0?fN(1e3/u,1):0} F/tonne`;des=`TOLE INOX ${nuTxt} DIM ${A}X${B}X${e}`}
+  else{const la=+$('wa').value||0,e=+$('we').value||0,kg=Math.max(0,+$('wb').value||0);len=(e>0&&la>0&&dn>0)?kg/(e*(la/1e3)*dn):0;const od=Math.sqrt(508*508+4*len*e*1e3/Math.PI);u=kg;nf=`Long: ${fN(len,1)} m • Ø ext: ${fN(isFinite(od)?od:508,0)} mm`;des=`BOBINE INOX ${nuTxt} LARG ${la}X${e}`}
   const tot=u*q;
   const pxTTC=pxHT*(1+r);
   const puHT=u*pxHT,puTTC=u*pxTTC;
   const totHT=tot*pxHT,totTVA=totHT*r,totTTC=totHT+totTVA;
   const unitSub=pxHT>0?(km>0?` • ${fN(km*pxHT,2)} HT / ${fN(km*pxTTC,2)} TTC ${E(cur)}/m`:(surf>0?` • ${fN(puHT/surf,2)} HT / ${fN(puTTC/surf,2)} TTC ${E(cur)}/m²`:(len>0?` • ${fN(puHT/len,2)} HT / ${fN(puTTC/len,2)} TTC ${E(cur)}/m`:''))):'';
   const unitSub0=pxHT>0?(km>0?` • ${fN(km*pxHT,2)} ${E(cur)}/m`:(surf>0?` • ${fN(puHT/surf,2)} ${E(cur)}/m²`:(len>0?` • ${fN(puHT/len,2)} ${E(cur)}/m`:''))):'';
-  window._W={m:md,u:+u.toFixed(3),q,t:+tot.toFixed(2),i:nf,p:+pxHT.toFixed(2),tm:'HT',tv:tvaR,pht:+pxHT.toFixed(2),pttc:+pxTTC.toFixed(2),cu:cur,pu:+puHT.toFixed(2),puT:+puTTC.toFixed(2),pt:+totHT.toFixed(2),pHT:+totHT.toFixed(2),tva:+totTVA.toFixed(2),pTTC:+totTTC.toFixed(2)};
+  window._W={m:md,des,u:+u.toFixed(3),q,t:+tot.toFixed(2),i:nf,p:+pxHT.toFixed(2),tm:'HT',tv:tvaR,pht:+pxHT.toFixed(2),pttc:+pxTTC.toFixed(2),cu:cur,pu:+puHT.toFixed(2),puT:+puTTC.toFixed(2),pt:+totHT.toFixed(2),pHT:+totHT.toFixed(2),tva:+totTVA.toFixed(2),pTTC:+totTTC.toFixed(2)};
   const pxHtml=pxHT>0
     ?(tvaR>0
       ?`<div class='px-box'>
@@ -256,6 +257,225 @@ function cW(){
 }
 function addW(){if(window._W)S.wl.unshift(window._W);sv();tt('Ajouté au bon');RND()}
 function delW(idx){S.wl.splice(idx,1);sv();RND()}
+/* ---- FACTURE PROFORMA SARL MAGHREB INOX ---- */
+function numToFr(n,cur='DA'){
+  const u=['','UN','DEUX','TROIS','QUATRE','CINQ','SIX','SEPT','HUIT','NEUF','DIX','ONZE','DOUZE','TREIZE','QUATORZE','QUINZE','SEIZE','DIX-SEPT','DIX-HUIT','DIX-NEUF'];
+  const d=['','','VINGT','TRENTE','QUARANTE','CINQUANTE','SOIXANTE','SOIXANTE','QUATRE-VINGT','QUATRE-VINGT'];
+  const c99=x=>{if(x<20)return u[x];const t=Math.floor(x/10),r=x%10;if(t==7||t==9)return d[t]+(r==1&&(t==7)?' ET ':'-')+u[10+r];if(r==0)return d[t]+(t==8?'S':'');return d[t]+(r==1&&t!=8?' ET ':'-')+u[r]};
+  const c999=x=>{const c=Math.floor(x/100),r=x%100;let s=c>1?u[c]+' CENT'+(r==0?'S':''):c==1?'CENT':'';if(r>0)s+=(s?' ':'')+c99(r);return s};
+  const intW=x=>{if(x==0)return'ZERO';const p=[];const m=Math.floor(x/1e6),k=Math.floor((x%1e6)/1e3),r=x%1e3;if(m)p.push((m==1?'UN MILLION':intW(m)+' MILLIONS'));if(k)p.push((k==1?'MILLE':c999(k)+' MILLE'));if(r)p.push(c999(r));return p.join(' ')};
+  const tot=Math.round(Math.max(0,+n||0)*100),ent=Math.floor(tot/100),cts=tot%100;
+  const unit=cur=='€'?'EUROS':cur=='$'?'DOLLARS':'DINARS';
+  return `${intW(ent)} ${unit}${cts?` ET ${String(cts).padStart(2,'0')} CTS`:''}`;
+}
+let _pfItems=[];
+function initPfItems(){
+  const mLbl={R:'TUBE ROND',C:'TUBE CARRE',T:'TUBE RECT',S:'TOLE INOX',B:'BOBINE INOX'};
+  _pfItems=S.wl.length?S.wl.map(x=>({
+    des:x.des||`${mLbl[x.m]||'ARTICLE'} ${x.i||''}`.trim(),
+    q:+x.q||1,
+    pu:+(x.pu!==undefined?x.pu:0),
+    tva:+(x.tv!==undefined?x.tv:(S.wTva||19)),
+    cu:x.cu||S.wCur||'DA'
+  })):[{des:'TUBE CARRE INOX 304 DIM 25X25X1.2 (6M)',q:1,pu:0,tva:+(S.wTva||19),cu:S.wCur||'DA'}];
+}
+function openProformaM(keepItems){
+  if(!keepItems)initPfItems();
+  const p=S.pro,cl=p.cl||(p.cl={nom:'',adr:'',nif:'',nic:'',rc:'',ai:'',tel:''});
+  const clOpts=S.clients.map((c,i)=>`<option value='${i}'>${E(c.nom)}${c.nif?` (NIF:${E(c.nif)})`:''}</option>`).join('');
+  om(`${ic('clip',16)} Facture Proforma — SARL Maghreb Inox`,
+    `<div class='c vi' style='padding:9px'>
+       <div class='st' style='margin-bottom:5px'><span class='st-l'>${ic('users',13)} Informations Client & Facture</span>${S.clients.length?`<select id='pfClSel' style='width:auto;padding:4px 8px;font-size:10px' onchange='loadPfClient(this.value)'><option value=''>— Clients enregistrés —</option>${clOpts}</select>`:''}</div>
+       <div class='g2'>
+         <div class='f'><label>N° Proforma</label><input id='pfNum' value='${E(p.num)}' oninput='syncPfMeta()'></div>
+         <div class='f'><label>Date</label><input id='pfDt' type='date' value='${E(p.dt)}' oninput='syncPfMeta()'></div>
+       </div>
+       <div class='f' style='margin-top:6px'><label>Client / Raison Sociale *</label><input id='pfNom' placeholder='Ex: ETS IBRAHIM AMAR INOX' value='${E(cl.nom)}' oninput='syncPfMeta()'></div>
+       <div class='f' style='margin-top:6px'><label>Adresse</label><input id='pfAdr' placeholder='Ex: Z.I Relizane / Alger' value='${E(cl.adr||'')}' oninput='syncPfMeta()'></div>
+       <div class='g2' style='margin-top:6px'>
+         <div class='f'><label>NIF / IF</label><input id='pfNif' placeholder='001416...' value='${E(cl.nif||'')}' oninput='syncPfMeta()'></div>
+         <div class='f'><label>NIC / NIS</label><input id='pfNic' placeholder='00141645...' value='${E(cl.nic||'')}' oninput='syncPfMeta()'></div>
+         <div class='f'><label>RC</label><input id='pfRc' placeholder='16/00-...' value='${E(cl.rc||'')}' oninput='syncPfMeta()'></div>
+         <div class='f'><label>AI</label><input id='pfAi' placeholder='1645...' value='${E(cl.ai||'')}' oninput='syncPfMeta()'></div>
+       </div>
+       <div class='g2' style='margin-top:6px'>
+         <div class='f'><label>Réf. / BL N° (optionnel)</label><input id='pfBl' placeholder='Ex: suivant BL N° 00142/26' value='${E(p.bl||'')}' oninput='syncPfMeta()'></div>
+         <div class='f'><label>Mode de paiement</label><select id='pfPay' onchange='syncPfMeta()'>${['CHEQUE OU VIREMENT','ESPECE','VIREMENT BANCAIRE','A TERME'].map(o=>`<option ${p.pay==o?'selected':''}>${o}</option>`).join('')}</select></div>
+       </div>
+       <div class='fl' style='margin-top:7px'><span class='ks'>Enregistrer ce client pour les prochaines factures</span><button type='button' class='hb' onclick='savePfClient()'>${ic('plus',12)} Sauver Client</button></div>
+     </div>
+     <div class='c' style='padding:9px'>
+       <div class='st'><span class='st-l'>${ic('box',13)} Articles de la Proforma (${_pfItems.length})</span><button type='button' class='hb' onclick='addPfLine()'>${ic('plus',12)} Ajouter</button></div>
+       <div id='pfLines' style='display:flex;flex-direction:column;gap:7px'></div>
+       <div id='pfTotals' class='px-box' style='margin-top:8px'></div>
+     </div>
+     <div class='g2'>
+       <button type='button' class='btn bl' onclick='previewProforma()'>${ic('clip',14)} Aperçu & Imprimer</button>
+       <button type='button' class='btn gn' onclick='printProformaDirect()'>${ic('dl',14)} Imprimer Direct</button>
+     </div>`
+  );
+  renderPfLines();
+}
+function syncPfMeta(){
+  const p=S.pro;
+  if($('pfNum'))p.num=$('pfNum').value;
+  if($('pfDt'))p.dt=$('pfDt').value;
+  if($('pfBl'))p.bl=$('pfBl').value;
+  if($('pfPay'))p.pay=$('pfPay').value;
+  if($('pfNom'))p.cl.nom=$('pfNom').value;
+  if($('pfAdr'))p.cl.adr=$('pfAdr').value;
+  if($('pfNif'))p.cl.nif=$('pfNif').value;
+  if($('pfNic'))p.cl.nic=$('pfNic').value;
+  if($('pfRc'))p.cl.rc=$('pfRc').value;
+  if($('pfAi'))p.cl.ai=$('pfAi').value;
+  localStorage.setItem(K,JSON.stringify(S));
+}
+function loadPfClient(idx){
+  if(idx==='')return;
+  const c=S.clients[+idx];if(!c)return;
+  S.pro.cl=Object.assign({},c);
+  localStorage.setItem(K,JSON.stringify(S));
+  openProformaM(true);
+}
+function savePfClient(){
+  syncPfMeta();
+  const cl=S.pro.cl;if(!cl.nom.trim())return tt('Entrez le nom du client','er');
+  const i=S.clients.findIndex(x=>x.nom.toLowerCase()===cl.nom.trim().toLowerCase());
+  const rec=Object.assign({},cl,{nom:cl.nom.trim()});
+  if(i>=0)S.clients[i]=rec;else S.clients.unshift(rec);
+  sv();tt('Client enregistré !','gn');openProformaM(true);
+}
+function addPfLine(){
+  _pfItems.push({des:'ARTICLE INOX',q:1,pu:0,tva:+(S.wTva||19),cu:S.wCur||'DA'});
+  renderPfLines();
+}
+function delPfLine(i){
+  _pfItems.splice(i,1);renderPfLines();
+}
+function updPfLine(i,k,v){
+  if(!_pfItems[i])return;
+  _pfItems[i][k]=k=='des'||k=='cu'?v:(Math.max(0,parseFloat(String(v).replace(',','.'))||0));
+  updPfTotals();
+}
+function calcPfTotals(){
+  let ht=0,tva=0;const cu=(_pfItems[0]&&_pfItems[0].cu)||S.wCur||'DA';
+  const tvaRate=_pfItems[0]?_pfItems[0].tva:+(S.wTva||19);
+  _pfItems.forEach(x=>{const lht=(+x.q||0)*(+x.pu||0);ht+=lht;tva+=lht*((+x.tva||0)/100);});
+  return{ht,tva,ttc:ht+tva,cu,tvaRate};
+}
+function updPfTotals(){
+  const t=calcPfTotals(),el=$('pfTotals');if(!el)return;
+  _pfItems.forEach((x,i)=>{const m=$('pfM_'+i);if(m)m.textContent=`${fN((+x.q||0)*(+x.pu||0),2)} ${E(t.cu)}`;});
+  el.innerHTML=`<div class='fl ks'><span>Montant H.T.</span><b style='color:var(--tx)'>${fN(t.ht,2)} ${E(t.cu)}</b></div>
+    <div class='fl ks' style='margin-top:2px'><span>T.V.A (${fN(t.tvaRate,0)}%)</span><b style='color:var(--tx)'>${fN(t.tva,2)} ${E(t.cu)}</b></div>
+    <div class='px-div'></div>
+    <div class='fl'><b>TOTAL T.T.C.</b><b class='px-val'>${fN(t.ttc,2)} ${E(t.cu)}</b></div>
+    <div class='ks' style='margin-top:4px;font-size:8.8px'><i>${E(numToFr(t.ttc,t.cu))}</i></div>`;
+}
+function renderPfLines(){
+  const box=$('pfLines');if(!box)return;
+  box.innerHTML=_pfItems.map((x,i)=>`<div style='background:var(--el);border:1px solid var(--bd);border-radius:11px;padding:7px'>
+    <div class='fl' style='margin-bottom:5px'><input value='${E(x.des)}' oninput="updPfLine(${i},'des',this.value)" placeholder='Désignation'><button type='button' class='wl-del' onclick='delPfLine(${i})'>${ic('x',13)}</button></div>
+    <div class='g3'>
+      <div class='f'><label>Qté</label><input type='number' step='any' value='${x.q}' oninput="updPfLine(${i},'q',this.value)"></div>
+      <div class='f'><label>P.U. HT</label><input type='number' step='any' value='${x.pu}' oninput="updPfLine(${i},'pu',this.value)"></div>
+      <div class='f'><label>Montant HT</label><div id='pfM_${i}' style='padding:8px 6px;font-size:10.5px;font-weight:800;color:var(--bl)'>${fN(x.q*x.pu,2)} ${E(x.cu)}</div></div>
+    </div>
+  </div>`).join('')||`<div class='ks'>Aucun article. Appuyez sur <b>+ Ajouter</b>.</div>`;
+  updPfTotals();
+}
+function buildProformaHtml(){
+  syncPfMeta();
+  const p=S.pro,cl=p.cl,t=calcPfTotals(),dtFmt=p.dt?p.dt.split('-').reverse().join('/'):new Date().toLocaleDateString('fr-FR');
+  const rows=_pfItems.map(x=>{const m=(+x.q||0)*(+x.pu||0);return`<tr><td>${E(x.des)}</td><td style='text-align:center'>${fN(x.q,0)}</td><td style='text-align:right'>${fN(x.pu,2)}</td><td style='text-align:right;font-weight:700'>${fN(m,2)}</td></tr>`}).join('');
+  return `<div style='background:#FFF;color:#0B0E14;font-family:Arial,Helvetica,sans-serif;padding:16px;border-radius:12px;font-size:11px;line-height:1.4'>
+    <div style='display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0B0E14;padding-bottom:10px;gap:10px'>
+      <div>
+        <img src='${IMG.logo}' style='height:44px;display:block;margin-bottom:5px'>
+        <div style='font-size:13px;font-weight:900;letter-spacing:.02em'>SARL MAGHREB INOX</div>
+        <div style='font-size:9.2px;color:#334155'>RC N° 16/00-1008862 B/14</div>
+        <div style='font-size:9.2px;color:#334155'>AI N° 16450385503</div>
+        <div style='font-size:9.2px;color:#334155'>IF N° 001416100886226</div>
+        <div style='font-size:9.2px;color:#334155'>NIS N° 0 014 1645 03163 55</div>
+      </div>
+      <div style='text-align:right'>
+        <div style='font-size:10px;color:#475569'>Date : <b>${E(dtFmt)}</b></div>
+        <div style='font-size:14px;font-weight:900;color:#0284C7;margin-top:6px'>FACTURE PROFORMA</div>
+        <div style='font-size:12px;font-weight:800'>N° : ${E(p.num||'00001/26')}</div>
+      </div>
+    </div>
+    <div style='margin:10px 0;padding:9px 11px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px'>
+      <div style='font-size:12px;font-weight:900;margin-bottom:3px'>Client : ${E(cl.nom||'—')}</div>
+      ${cl.adr?`<div style='font-size:10px'>Adresse : ${E(cl.adr)}</div>`:''}
+      <div style='display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;font-size:9.8px;margin-top:3px;color:#1E293B'>
+        <div><b>IF / NIF :</b> ${E(cl.nif||'—')}</div>
+        <div><b>NIS / NIC :</b> ${E(cl.nic||'—')}</div>
+        <div><b>RC :</b> ${E(cl.rc||'—')}</div>
+        <div><b>AI :</b> ${E(cl.ai||'—')}</div>
+      </div>
+      ${p.bl?`<div style='font-size:10px;margin-top:4px;font-style:italic'>${E(p.bl)}</div>`:''}
+    </div>
+    <table style='width:100%;border-collapse:collapse;margin-top:8px;font-size:10.2px'>
+      <thead>
+        <tr style='background:#0F172A;color:#FFF'>
+          <th style='padding:7px 6px;text-align:left;border:1px solid #0F172A'>DESIGNATIONS</th>
+          <th style='padding:7px 6px;text-align:center;border:1px solid #0F172A;width:62px'>QUANTITE</th>
+          <th style='padding:7px 6px;text-align:right;border:1px solid #0F172A;width:82px'>P.U.</th>
+          <th style='padding:7px 6px;text-align:right;border:1px solid #0F172A;width:96px'>MONTANT H.T.</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div style='display:flex;justify-content:flex-end;margin-top:10px'>
+      <table style='border-collapse:collapse;min-width:220px;font-size:10.5px'>
+        <tr><td style='padding:5px 8px;border:1px solid #CBD5E1;font-weight:700'>Montant H.T.</td><td style='padding:5px 8px;border:1px solid #CBD5E1;text-align:right;font-weight:700'>${fN(t.ht,2)} ${E(t.cu)}</td></tr>
+        <tr><td style='padding:5px 8px;border:1px solid #CBD5E1;font-weight:700'>T.V.A ${fN(t.tvaRate,0)}%</td><td style='padding:5px 8px;border:1px solid #CBD5E1;text-align:right;font-weight:700'>${fN(t.tva,2)} ${E(t.cu)}</td></tr>
+        <tr style='background:#E0F2FE'><td style='padding:6px 8px;border:1px solid #0284C7;font-weight:900'>T.T.C.</td><td style='padding:6px 8px;border:1px solid #0284C7;text-align:right;font-weight:900;color:#0369A1'>${fN(t.ttc,2)} ${E(t.cu)}</td></tr>
+      </table>
+    </div>
+    <div style='margin-top:10px;font-size:10px'><b>Mode de paiement :</b> ${E(p.pay||'CHEQUE OU VIREMENT')}</div>
+    <div style='margin-top:6px;font-size:10px;background:#F8FAFC;padding:7px 9px;border-left:3px solid #0284C7'>Arrêter la présente facture proforma à la somme de : <b>${E(numToFr(t.ttc,t.cu))}</b></div>
+    <div style='text-align:right;margin-top:18px;margin-bottom:24px;font-size:10.5px;font-weight:800'>LE RESPONSABLE COMMERCIAL</div>
+    <div style='border-top:1px solid #CBD5E1;padding-top:6px;text-align:center;font-size:8.2px;color:#475569'>
+      Sarl au capital de 400 000 000,00 dzd | Tél : 00213 542 566 930 | contact@maghrebinox.dz<br>
+      RC 14B1008862 | NIS 1416450316355 | AI 16450042799 | NIF 001416100886226<br>
+      Siège social : 62 rte nationale Bainem - Alger et Usine Z.I Sidi Khettab Section 32, lot 17/19 Relizane
+    </div>
+  </div>`;
+}
+function previewProforma(){
+  const html=buildProformaHtml();
+  om(`${ic('clip',16)} Aperçu Facture Proforma`,
+    html+`<div class='g3 no-print'>
+      <button type='button' class='btn ol sm' onclick='openProformaM(true)'>${ic('edit',13)} Modifier</button>
+      <button type='button' class='btn bl sm' onclick='printProformaDirect()'>${ic('clip',13)} Imprimer / PDF</button>
+      <button type='button' class='btn gn sm' onclick='exportProformaCsv()'>${ic('dl',13)} Excel/CSV</button>
+    </div>`
+  );
+}
+function printProformaDirect(){
+  const html=buildProformaHtml();
+  const full=`<!DOCTYPE html><html><head><meta charset='UTF-8'><style>body{margin:0;padding:12px;background:#FFF}@page{size:A4;margin:10mm}table td,table th{border:1px solid #CBD5E1;padding:6px}</style></head><body>${html}</body></html>`;
+  if(window.AndroidBridge&&typeof window.AndroidBridge.printHtml==='function'){
+    window.AndroidBridge.printHtml(full,'Proforma-'+(S.pro.num||'001'));
+    tt('Ouverture de l\'impression / PDF Android...','gn');
+    return;
+  }
+  previewProforma();
+  setTimeout(()=>window.print(),150);
+}
+function exportProformaCsv(){
+  const p=S.pro,cl=p.cl,t=calcPfTotals();
+  csv([
+    ['FACTURE PROFORMA N°',p.num,'Date',p.dt],
+    ['Client',cl.nom,'NIF',cl.nif,'NIC/NIS',cl.nic,'RC',cl.rc,'AI',cl.ai],
+    ['DESIGNATIONS','QUANTITE','P.U. HT','TVA %','MONTANT H.T.'],
+    ..._pfItems.map(x=>[x.des,x.q,x.pu,x.tva,((+x.q||0)*(+x.pu||0)).toFixed(2)]),
+    ['','','','Montant H.T.',t.ht.toFixed(2)],
+    ['','','','T.V.A',t.tva.toFixed(2)],
+    ['','','','T.T.C.',t.ttc.toFixed(2)]
+  ],`proforma_${String(p.num||'001').replace(/[^a-zA-Z0-9_-]/g,'_')}.csv`);
+}
 /* ---- GENERATEUR QR CODE HORS-LIGNE (ISO 18004) & IMPRESSION DIRECTE ---- */
 const mkQRMat=(()=>{
   const EXP=new Uint8Array(512),LOG=new Uint8Array(256);
@@ -937,14 +1157,14 @@ function RND(fid){
       +`<div class='c'><div class='g2' style='margin-bottom:7px'><div class='f'><label>Nuance</label><select id='wd' onchange='cW()'><option value='7.93' ${S.wD=='7.93'?'selected':''}>Inox 304 (7,93)</option><option value='7.71' ${S.wD=='7.71'?'selected':''}>Inox 430 (7,71)</option><option value='7.98' ${S.wD=='7.98'?'selected':''}>Inox 316 (7,98)</option></select></div><div class='f'><label>Qté</label><input id='wq' type='number' value='1' min='1' oninput='cW()'></div></div>${fl}`
       +`<div style='display:grid;grid-template-columns:1.25fr .85fr 1fr;gap:6px;margin-top:7px'><div class='f'><label>${ic('tag',11)} Prix / kg HT</label><input id='wp' type='number' step='any' min='0' placeholder='Ex: 550' value='${E(S.wP??'')}' oninput='cW()'></div><div class='f'><label>Devise</label><select id='wc' onchange='cW()'>${['DA','€','$'].map(c=>`<option value='${c}' ${(S.wCur||'DA')==c?'selected':''}>${c=='DA'?'DA':c=='€'?'€ EUR':'$ USD'}</option>`).join('')}</select></div><div class='f'><label>TVA (%)</label><select id='wtva' onchange='cW()'><option value='19' ${wTva=='19'?'selected':''}>19% Std</option><option value='9' ${wTva=='9'?'selected':''}>9% Réd.</option><option value='0' ${wTva=='0'?'selected':''}>0% Exon.</option></select></div></div>`
       +`<div id='wr' class='c bl' style='margin-top:9px'></div></div>`
-      +`<div class='c'><div class='st'><span class='st-l'>${ic('scale',14)} Bon de pesée (${S.wl.length})</span><div class='fr'>${can('exp')?`<button class='hb' onclick="csv([['Mode','Poids u (kg)','Qté','Total (kg)','Prix/kg HT','TVA %','Total HT','Montant TVA','Total TTC','Devise','Détail'],...S.wl.map(x=>{const ht=x.pHT!==undefined?x.pHT:(x.pt||0),tv=x.tva!==undefined?x.tva:0,ttc=x.pTTC!==undefined?x.pTTC:(ht+tv);return[x.m,x.u,x.q,x.t,x.pht!==undefined?x.pht:(x.p||0),x.tv!==undefined?x.tv:0,ht,tv,ttc,x.cu||'DA',x.i]})],'pesee.csv')">${ic('dl',12)} CSV</button>`:''}<button class='hb rd ic-o' onclick='S.wl=[];sv();RND()' title='Vider'>${ic('trash',13)}</button></div></div>`
+      +`<div class='c'><div class='st'><span class='st-l'>${ic('scale',14)} Bon de pesée (${S.wl.length})</span><div class='fr'><button class='hb' onclick='openProformaM()'>${ic('clip',12)} Proforma</button>${can('exp')?`<button class='hb' onclick="csv([['Mode','Poids u (kg)','Qté','Total (kg)','Prix/kg HT','TVA %','Total HT','Montant TVA','Total TTC','Devise','Détail'],...S.wl.map(x=>{const ht=x.pHT!==undefined?x.pHT:(x.pt||0),tv=x.tva!==undefined?x.tva:0,ttc=x.pTTC!==undefined?x.pTTC:(ht+tv);return[x.m,x.u,x.q,x.t,x.pht!==undefined?x.pht:(x.p||0),x.tv!==undefined?x.tv:0,ht,tv,ttc,x.cu||'DA',x.i]})],'pesee.csv')">${ic('dl',12)} CSV</button>`:''}<button class='hb rd ic-o' onclick='S.wl=[];sv();RND()' title='Vider'>${ic('trash',13)}</button></div></div>`
       +(S.wl.length?S.wl.map((x,i)=>{
           const ht=x.pHT!==undefined?+x.pHT:(+x.pt||0),tv=x.tva!==undefined?+x.tva:0,ttc=x.pTTC!==undefined?+x.pTTC:(ht+tv),cu=x.cu||'DA';
           return`<div class='wl-row'><div class='ks' style='min-width:0;flex:1'><b style='color:var(--tx)'>${E(mLbl[x.m]||x.m)}</b> ×${x.q} • ${E(x.i)}${+x.p>0?`<br><span>${fN(x.pht!==undefined?x.pht:x.p,2)} ${E(cu)}/kg HT${+x.tv>0?` • TVA ${fN(x.tv,0)}%`:''}</span>`:''}</div><div style='text-align:right;flex-shrink:0'><b style='font-size:11px'>${fN(x.t,2)} kg</b>${(ht>0||ttc>0)?(tv>0.004?`<div class='ks'>HT: ${fN(ht,2)}</div><div class='ks' style='color:var(--gn);font-weight:800'>TTC: ${fN(ttc,2)} ${E(cu)}</div>`:`<div class='ks' style='color:var(--gn);font-weight:800'>${fN(ht,2)} ${E(cu)} HT</div>`):''}</div><button class='wl-del' onclick='delW(${i})' title='Retirer'>${ic('x',13)}</button></div>`;
         }).join('')
         +`<div class='fl' style='margin-top:7px'><b>TOTAL POIDS</b><b style='color:var(--bl)'>${fN(totKg,2)} kg</b></div>`+totPxHtml
         :`<div class='ks'>Vide.</div>`)
-      +`</div>`;cW();
+      +`<button class='btn vi bk' style='margin-top:9px' onclick='openProformaM()'>${ic('clip',14)} Éditer Facture Proforma (${S.wl.length} article${S.wl.length>1?'s':''})</button></div>`;cW();
   }
   else if(S.tab=='dec'){
     if(!can('decl')){
