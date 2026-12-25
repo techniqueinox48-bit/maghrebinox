@@ -235,17 +235,20 @@ function cq(id,ok){
 }
 function finMpOf(v){
   v.st='VALIDE';
+  let rem=0;
   if(v.mpType=='bref'){
     const br=S.bref[v.brefIdx];
-    if(br&&v.kg>0)br.kg=Math.max(0,+(br.kg||0)-v.kg);
-    lg(`MP Refendue OF validée (CQ+Mag): -${v.kg}kg ${br?br.d:''}`);sv(['val','bref','of','log']);
+    if(br&&v.kg>0)br.kg=Math.max(0,+(+(br.kg||0)-v.kg).toFixed(2));
+    rem=br?+(br.kg||0):0;v.remKg=rem;
+    lg(`MP Refendue OF validée (CQ+Mag): -${v.kg}kg ${br?br.d:''} (Reste: ${fN(rem,1)}kg)`);sv(['val','bref','of','log']);
   }else{
     const b=S.bob.find(x=>x.c==v.code);
-    if(b&&v.kg>0){const o=b.kg||1;b.kg=Math.max(0,b.kg-v.kg);b.m=Math.max(0,Math.round(b.m*(b.kg/o)));}
-    lg(`MP Bobine OF validée (CQ+Mag): -${v.kg}kg #${v.code}`);sv(['val','bob','of','log']);
+    if(b&&v.kg>0){const o=b.kg||1;b.kg=Math.max(0,+(b.kg-v.kg).toFixed(2));b.m=Math.max(0,Math.round(b.m*(b.kg/o)));}
+    rem=b?+(b.kg||0):0;v.remKg=rem;
+    lg(`MP Bobine OF validée (CQ+Mag): -${v.kg}kg #${v.code} (Reste: ${fN(rem,1)}kg)`);sv(['val','bob','of','log']);
   }
-  if(v.ofId){const of=S.of.find(x=>x.id===v.ofId);if(of&&of.st=='ATT_MP')of.st='EN_COURS';}
-  tt('MP approuvée (CQ + Magasinier) → Production prête !','gn');RND();
+  if(v.ofId){const of=S.of.find(x=>x.id===v.ofId);if(of){of.mpRemKg=rem;if(of.st=='ATT_MP')of.st='EN_COURS';}}
+  tt(`MP approuvée → Reste en stock : ${fN(rem,1)} kg`,'gn');RND();
 }
 async function mg(id,ok){
   if(!(can('pf_val')||can('mp')))return deny('pf_val');
@@ -298,6 +301,36 @@ function mpOptsHtml(pt){
   else h+=(brefO?`<optgroup label='Bobines Refendues'>${brefO}</optgroup>`:'')+`<optgroup label='Bobines Mères (MP)'>${bobO}</optgroup>`;
   return h;
 }
+function prodOptsHtml(pt,q){
+  const ql=(q||'').toLowerCase().trim();
+  let h=`<option value=''>— Autre produit (désignation libre) —</option>`;
+  if(pt=='tub'){
+    const ts=S.tub.filter(t=>!ql||`${t.ref} ${t.f} ${t.d} ${t.ep} ${t.nu}`.toLowerCase().includes(ql));
+    h+=ts.map(t=>`<option value='tub:${E(t.ref)}' data-pu='${t.pu||0}'>${E(t.ref)} (${E(t.f)} ${E(t.d)} ×${t.ep} • ${t.pu||0}kg/u)</option>`).join('');
+    if(typeof CAP0!=='undefined'){
+      const cs=CAP0.filter(x=>!ql||`${x.f} ${x.d} ${x.lg}`.toLowerCase().includes(ql)).slice(0,25);
+      if(cs.length)h+=`<optgroup label='Capacité Production (6m)'>`+cs.map(x=>{const pu=x.f=='Rond'?Math.PI*(x.da-1.5)*1.5*6*(7.93/1e3):2*(x.da+x.b-3)*1.5*6*(7.93/1e3);return`<option value='cap:${x.id}' data-pu='${pu.toFixed(2)}'>${E(x.f)} ${E(x.d)} ×1.5mm (${pu.toFixed(2)}kg/u)</option>`;}).join('')+`</optgroup>`;
+    }
+  }else if(pt=='tol'){
+    const tls=S.tol.filter(t=>!ql||`${t.d} ${t.ep} ${t.nu}`.toLowerCase().includes(ql));
+    h+=tls.map((t,i)=>`<option value='tol:${i}' data-pu='${t.pu||0}'>Tôle ${E(t.d)} ×${t.ep}mm (${E(t.nu)} • ${t.pu||0}kg/F)</option>`).join('');
+  }else{
+    const brs=S.bref.filter(b=>!ql||`${b.nu} ${b.d} ${b.ep}`.toLowerCase().includes(ql));
+    h+=brs.map((b,i)=>`<option value='bref:${i}' data-pu='${b.kg||0}'>Refendue ${E(b.nu)} ${E(b.d)}×${b.ep}mm</option>`).join('');
+  }
+  return h;
+}
+function filterOfProds(q){
+  const pt=$('ofpt')?.value||'tub';
+  if($('ofr'))$('ofr').innerHTML=prodOptsHtml(pt,q);
+  calcOfEst();
+}
+function filterOfCons(q,selId){
+  const ql=(q||'').toLowerCase().trim(),el=$(selId||'ofConSel');
+  if(!el)return;
+  const L=S.con.filter(c=>!ql||`${c.ref||''} ${c.n} ${c.cat||''}`.toLowerCase().includes(ql)).slice(0,80);
+  el.innerHTML=L.length?L.map(c=>`<option value='${c.id}'>${c.ref?E(c.ref)+' — ':''}${E(c.n)} (${c.q} ${E(c.u)})</option>`).join(''):`<option value=''>Aucun résultat</option>`;
+}
 function syncOfType(mId){
   const pt=mId=='797'?'bref':mId=='311'?'tol':'tub';
   if($('ofpt'))$('ofpt').value=pt;
@@ -311,6 +344,43 @@ function updOfMpRule(pt){
   }[pt]||'';
   if($('ofRule'))$('ofRule').innerHTML=rule;
   if($('ofb'))$('ofb').innerHTML=mpOptsHtml(pt);
+  if($('ofr'))$('ofr').innerHTML=prodOptsHtml(pt,$('ofProdSr')?.value||'');
+  if($('ofqLbl'))$('ofqLbl').textContent=pt=='bref'?'Poids cible (kg)':pt=='tol'?'Quantité cible (feuilles)':'Quantité cible (pcs)';
+  calcOfEst();
+}
+function calcOfEst(){
+  const pt=$('ofpt')?.value||'tub',q=Math.max(0,+$('ofq')?.value||0);
+  const sel=$('ofr'),opt=sel&&sel.selectedOptions?sel.selectedOptions[0]:null;
+  let pu=opt&&opt.dataset&&opt.dataset.pu?+opt.dataset.pu:0;
+  if(!pu&&pt=='tol'){
+    const ds=($('ofdes')?.value||'').replace(/,/g,'.');
+    const nums=ds.match(/\d+(\.\d+)?/g);
+    if(nums&&nums.length>=3)pu=(+nums[0]/1e3)*(+nums[1]/1e3)*(+nums[2])*7.93;
+  }else if(!pu&&pt=='tub'){
+    const ds=($('ofdes')?.value||'').replace(/,/g,'.');
+    const nums=ds.match(/\d+(\.\d+)?/g);
+    if(nums&&nums.length>=2){
+      if(nums.length>=3)pu=2*(+nums[0]+ +nums[1]-2*+nums[2])*(+nums[2])*6*(7.93/1e3);
+      else pu=Math.PI*(+nums[0]- +nums[1])*(+nums[1])*6*(7.93/1e3);
+    }
+  }
+  const est=pt=='bref'?q:+(q*pu).toFixed(1);
+  const kgEl=$('ofkg');
+  if(kgEl&&!kgEl.dataset.ed&&est>0)kgEl.value=est;
+  const usedKg=+(kgEl?.value||est||0);
+  const mpVal=$('ofb')?.value||'';
+  let avail=0,mpName='';
+  if(mpVal){
+    const [mt,mv]=mpVal.split(':');
+    if(mt=='bref'){const br=S.bref[+mv];if(br){avail=+(br.kg||0);mpName=`Refendue ${br.d}`;}}
+    else{const b=S.bob.find(x=>x.c==+mv);if(b){avail=+(b.kg||0);mpName=`Bobine #${b.c}`;}}
+  }
+  const rem=+(avail-usedKg).toFixed(1);
+  const box=$('ofEstBox');
+  if(box){
+    box.innerHTML=(est>0?`Poids MP estimé : <b>${fN(est,1)} kg</b> ${pu>0&&pt!='bref'?`(${q} × ${pu.toFixed(2)} kg/u)`:''}`:'Saisissez quantité/produit pour estimer le poids MP')
+      +(mpVal?`<br>Stock <b>${E(mpName)}</b> : ${fN(avail,1)} kg → <b style='color:${rem<0?'var(--rd)':'var(--gn)'}'>Reste après OF : ${fN(rem,1)} kg</b>${rem<0?' (Stock insuffisant!)':''}`:'');
+  }
 }
 function drawOfTmpCons(){
   const el=$('ofConsList');if(!el)return;
@@ -330,37 +400,46 @@ function newOfM(){
   om(`${ic('clip',16)} Nouvel Ordre de Fabrication (OF)`,
     `<div class='g2'><div class='f'><label>Machine</label><select id='ofm' onchange='syncOfType(this.value)'>${S.mac.map(x=>`<option value='${x.id}'>${x.id} — ${x.n}</option>`).join('')}</select></div><div class='f'><label>Type fabrication</label><select id='ofpt' onchange='updOfMpRule(this.value)'><option value='tub'>Tubes (6812/6813)</option><option value='tol'>Tôles (Coupe 311)</option><option value='bref'>Bobines Refendues (797)</option></select></div></div>`+
     `<div class='f'><label>Opérateur / Équipe</label><select id='ofop'><option value=''>Tous les opérateurs</option>${ops.map(u=>`<option value='${E(u.p)}'>${E(u.n)} (${E(u.l)})</option>`).join('')}</select></div>`+
-    `<div class='f'><label>Produit fini (Tube 6m)</label><select id='ofr'><option value=''>— Autre produit (désignation libre) —</option>${S.tub.map(t=>`<option value='${E(t.ref)}'>${E(t.ref)} (${E(t.f)} ${E(t.d)} ×${t.ep})</option>`).join('')}</select></div>`+
-    `<div class='f'><label>Désignation libre (Tôle / Refendue / Autre)</label><input id='ofdes' placeholder='Ex: Tôle 1000×2000×1.2 ou Refendue 120×1.5'></div>`+
-    `<div class='g2'><div class='f'><label>Quantité cible</label><input id='ofq' type='number' value='100' min='1'></div><div class='f'><label>Priorité</label><select id='ofpr'><option value='Normale'>Normale</option><option value='Urgente'>Urgente</option></select></div></div>`+
+    `<div class='f'><label>${ic('search',11)} Rechercher produit fini</label><input id='ofProdSr' placeholder='Ex: 38.1, 40x20, 1000x2000...' oninput='filterOfProds(this.value)'></div>`+
+    `<div class='f'><label>Produit fini</label><select id='ofr' onchange='calcOfEst()'>${prodOptsHtml('tub','')}</select></div>`+
+    `<div class='f'><label>Désignation libre (si autre)</label><input id='ofdes' placeholder='Ex: Tôle 1000×2000×1.2 ou Refendue 120×1.5' oninput='calcOfEst()'></div>`+
+    `<div class='g2'><div class='f'><label id='ofqLbl'>Quantité cible (pcs)</label><input id='ofq' type='number' value='100' min='1' oninput='calcOfEst()'></div><div class='f'><label>Priorité</label><select id='ofpr'><option value='Normale'>Normale</option><option value='Urgente'>Urgente</option></select></div></div>`+
     `<div id='ofRule' class='c bl ks' style='padding:6px 9px'>Règle : Fabrication Tubes → à partir des <b>Bobines Refendues</b>.</div>`+
-    `<div class='g2'><div class='f'><label>Matière 1ère (MP)</label><select id='ofb'>${mpOptsHtml('tub')}</select></div><div class='f'><label>Poids MP demandé (kg)</label><input id='ofkg' type='number' value='0' min='0'></div></div>`+
-    `<div class='c' style='padding:8px;margin:2px 0'><div class='ks' style='margin-bottom:4px'><b>Consommables à sortir du magasin (optionnel)</b></div><div style='display:grid;grid-template-columns:1fr 64px 40px;gap:5px'><select id='ofConSel'>${S.con.map(c=>`<option value='${c.id}'>${E(c.n)} (${c.q} ${E(c.u)})</option>`).join('')}</select><input id='ofConQ' type='number' value='1' min='1'><button type='button' class='btn gn sm' onclick='addTmpCon()'>+</button></div><div id='ofConsList'><div class='ks'>Aucun consommable ajouté.</div></div></div>`+
+    `<div class='g2'><div class='f'><label>Matière 1ère (MP)</label><select id='ofb' onchange='calcOfEst()'>${mpOptsHtml('tub')}</select></div><div class='f'><label>Poids MP estimé / demandé (kg)</label><input id='ofkg' type='number' value='0' min='0' oninput="this.dataset.ed='1';calcOfEst()"></div></div>`+
+    `<div id='ofEstBox' class='c gn ks' style='padding:6px 9px'></div>`+
+    `<div class='c' style='padding:8px;margin:2px 0'><div class='ks' style='margin-bottom:4px'><b>Consommables à sortir du magasin</b></div><input id='ofConSr' placeholder='Rechercher consommable (Argon, Brosse, Disque...)' oninput="filterOfCons(this.value,'ofConSel')" style='margin-bottom:5px'><div style='display:grid;grid-template-columns:1fr 64px 40px;gap:5px'><select id='ofConSel'></select><input id='ofConQ' type='number' value='1' min='1'><button type='button' class='btn gn sm' onclick='addTmpCon()'>+</button></div><div id='ofConsList'><div class='ks'>Aucun consommable ajouté.</div></div></div>`+
     `<div class='f'><label>Instructions / Observations</label><input id='ofnt' placeholder='Ex: Longueur 6m, finition polie...'></div>`+
     `<button class='btn bl bk' onclick='saveOf()'>${ic('up',15)} Envoyer l'Ordre de Fabrication</button>`);
+  filterOfCons('','ofConSel');calcOfEst();
 }
 function saveOf(){
   if(!can('of'))return deny('of');
   const m=$('ofm').value,pt=$('ofpt')?.value||'tub',opP=$('ofop').value,uObj=S.usr.find(x=>x.p===opP);
-  const op=uObj?uObj.n:'Tous opérateurs',ref=$('ofr').value,t=S.tub.find(x=>x.ref==ref);
-  const des=t?`${t.f} ${t.d} ×${t.ep} (${t.nu})`:($('ofdes').value.trim()||'Production');
+  const op=uObj?uObj.n:'Tous opérateurs',rawRef=$('ofr').value;
+  let ref='',des=$('ofdes').value.trim()||'Production',t=null;
+  if(rawRef.startsWith('tub:')){ref=rawRef.slice(4);t=S.tub.find(x=>x.ref==ref);if(t)des=`${t.f} ${t.d} ×${t.ep} (${t.nu})`;}
+  else if(rawRef.startsWith('cap:')&&typeof CAP0!=='undefined'){const c=CAP0.find(x=>x.id==+rawRef.slice(4));if(c)des=`${c.f} ${c.d} ×1.5mm`;}
+  else if(rawRef.startsWith('tol:')){const tl=S.tol[+rawRef.slice(4)];if(tl)des=`Tôle ${tl.d} ×${tl.ep}mm (${tl.nu})`;}
+  else if(rawRef.startsWith('bref:')){const br=S.bref[+rawRef.slice(5)];if(br)des=`Refendue ${br.d}×${br.ep}`;}
   const qCible=Math.max(1,+$('ofq').value||1),prio=$('ofpr').value,mpVal=$('ofb').value||'',mpKg=Math.max(0,+$('ofkg').value||0),note=$('ofnt').value.trim();
   const id='OF-'+String(S.of.length+1).padStart(3,'0'),dt=new Date().toISOString().slice(0,10);
-  let mpReqId='',st='EN_COURS',mpType='',bobC=0,brefIdx=-1,mpLbl='';
+  let mpReqId='',st='EN_COURS',mpType='',bobC=0,brefIdx=-1,mpLbl='',mpRemEst=null;
   if(mpVal&&mpKg>0){
     const [mt,mv]=mpVal.split(':');mpType=mt;
     mpReqId='V-'+String(S.val.length+1).padStart(2,'0');
     if(mt=='bref'){
       brefIdx=+mv;const br=S.bref[brefIdx];mpLbl=br?`Refendue ${br.d}×${br.ep}`:'Refendue';
+      mpRemEst=br?Math.max(0,+((br.kg||0)-mpKg).toFixed(1)):0;
       S.val.unshift({id:mpReqId,ty:'MP_OF',mpType:'bref',brefIdx,ofId:id,st:'ATT_MAG',cqSt:'ATT_CQ',magSt:'ATT_MAG',dt:dt+' '+tm(),op:S.u.n,m,code:0,des:`MP ${id} • ${mpLbl}`,kg:mpKg,sens:'OUT'});
     }else{
       bobC=+mv;const b=S.bob.find(x=>x.c==bobC);mpLbl=`Bobine #${bobC} (${b?b.nf:''})`;
+      mpRemEst=b?Math.max(0,+((b.kg||0)-mpKg).toFixed(1)):0;
       S.val.unshift({id:mpReqId,ty:'MP_OF',mpType:'bob',ofId:id,st:'ATT_MAG',cqSt:'ATT_CQ',magSt:'ATT_MAG',dt:dt+' '+tm(),op:S.u.n,m,code:bobC,des:`MP ${id} • ${mpLbl}`,kg:mpKg,sens:'OUT'});
     }
     st='ATT_MP';
   }
   const cons=structuredClone(window._ofTmpCons||[]);
-  S.of.unshift({id,dt,by:S.u.n,op,opP,m,prodType:pt,ref:t?t.ref:'',des,qCible,mpType,bobC,brefIdx,mpLbl,mpKg,mpReqId,pfValId:'',st,qOk:0,nc:'0',dec:'0 kg',prio,note,cons});
+  S.of.unshift({id,dt,by:S.u.n,op,opP,m,prodType:pt,ref,des,qCible,mpType,bobC,brefIdx,mpLbl,mpKg,mpRemEst,mpRemKg:null,mpReqId,pfValId:'',st,qOk:0,nc:'0',dec:'0 kg',prio,note,cons});
   lg(`${S.u.n}: ${id} envoyé → ${op} (${m}: ${des} ×${qCible})`);
   sv(['of','val','log']);cm();tt(`${id} envoyé à ${op}`,'gn');RND();
 }
@@ -397,7 +476,8 @@ function ofConM(ofId){
   if(!Array.isArray(o.cons))o.cons=[];
   om(`Consommables — ${o.id}`,
     `<div class='ks'><b>${E(o.des)}</b> • Extraire depuis le stock Consommables</div>`+
-    `<div style='display:grid;grid-template-columns:1fr 64px 40px;gap:5px'><select id='ocSel'>${S.con.map(c=>`<option value='${c.id}'>${E(c.n)} (${c.q} ${E(c.u)})</option>`).join('')}</select><input id='ocQ' type='number' value='1' min='1'><button class='btn gn sm' onclick="addOfCon('${o.id}')">+</button></div>`+
+    `<input placeholder='Rechercher consommable...' oninput="filterOfCons(this.value,'ocSel')" style='margin-bottom:5px'>`+
+    `<div style='display:grid;grid-template-columns:1fr 64px 40px;gap:5px'><select id='ocSel'>${S.con.slice(0,80).map(c=>`<option value='${c.id}'>${c.ref?E(c.ref)+' — ':''}${E(c.n)} (${c.q} ${E(c.u)})</option>`).join('')}</select><input id='ocQ' type='number' value='1' min='1'><button class='btn gn sm' onclick="addOfCon('${o.id}')">+</button></div>`+
     (o.cons.length?o.cons.map((x,i)=>`<div class='fl ks' style='background:var(--el);padding:6px 8px;border-radius:8px'><span><b>${E(x.n)}</b> ×${x.q} ${E(x.u)} ${x.out?`<span class='bg b-gn'>Sorti</span>`:`<span class='bg b-sv'>À sortir</span>`}</span>${!x.out?`<button class='hb rd ic-o' onclick="delOfCon('${o.id}',${i})">${ic('trash',11)}</button>`:''}</div>`).join(''):`<div class='ks'>Aucun consommable associé.</div>`)+
     (o.cons.some(x=>!x.out)&&(can('cons')||can('pf_val'))?`<button class='btn bl bk' onclick="withdrawOfCons('${o.id}');cm()">${ic('up',15)} Sortir du Stock Consommables</button>`:''));
 }
@@ -1668,7 +1748,7 @@ function RND(fid){
           +`<div class='fl'><div class='fr'><b style='font-size:11.8px'>${o.id}</b><span class='bg b-sv'>${o.m}</span>${o.prio=='Urgente'?`<span class='bg b-rd'>Urgent</span>`:''}</div><div class='fr'><span class='bg ${stCls[o.st]||'b-sv'}'>${stLbl[o.st]||o.st}</span>${canOF?`<button class='hb rd ic-o' onclick="delOf('${o.id}')" title='Supprimer'>${ic('trash',12)}</button>`:''}</div></div>`
           +`<div style='font-size:11.5px;font-weight:700;margin-top:5px'>${E(o.des)}</div>`
           +`<div class='ks'>Opérateur : <b>${E(o.op)}</b> • Cible : <b>${o.qCible} ${o.prodType=='bref'?'kg':o.prodType=='tol'?'F':'pcs'}</b> ${o.qOk?`• Produit : <b style='color:var(--gn)'>${o.qOk}</b>`:''}</div>`
-          +(o.mpLbl?`<div class='ks'>MP : <b>${E(o.mpLbl)}</b> (${o.mpKg} kg)</div>`:'')
+          +(o.mpLbl?`<div class='ks'>MP : <b>${E(o.mpLbl)}</b> • Estimé/Dem.: <b>${o.mpKg} kg</b>${o.mpRemKg!==null&&o.mpRemKg!==undefined?` • <b style='color:var(--gn)'>Reste stock : ${fN(o.mpRemKg,1)} kg</b>`:(o.mpRemEst!==null&&o.mpRemEst!==undefined?` • Reste est. : ${fN(o.mpRemEst,1)} kg`:'')}</div>`:'')
           +(o.cons&&o.cons.length?`<div class='ks' style='margin-top:3px'>Consom. : ${o.cons.map(x=>`<span class='bg ${x.out?'b-gn':'b-sv'}'>${E(x.n)} ×${x.q}</span>`).join(' ')}</div>`:'')
           +(o.note?`<div class='ks'><i>${E(o.note)}</i></div>`:'')
           +acts
