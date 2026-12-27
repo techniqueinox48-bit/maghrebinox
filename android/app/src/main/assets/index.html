@@ -926,6 +926,7 @@ function openProformaM(keepItems){if(S.u&&!can('pro'))return deny('pro');
        </div>
        <div class='f' style='margin-top:6px'><label>Client / Raison Sociale *</label><input id='pfNom' placeholder='Ex: ETS IBRAHIM AMAR INOX' value='${E(cl.nom)}' oninput='syncPfMeta()'></div>
        <div class='f' style='margin-top:6px'><label>Adresse</label><input id='pfAdr' placeholder='Ex: Z.I Relizane / Alger' value='${E(cl.adr||'')}' oninput='syncPfMeta()'></div>
+       <div class='g2' style='margin-top:6px'><div class='f'><label>Tél / WhatsApp Client</label><input id='pfTel' type='tel' placeholder='0550...' value='${E(cl.tel||'')}' oninput='syncPfMeta()'></div><div class='f'><label>Email Client</label><input id='pfEmail' type='email' placeholder='client@exemple.com' value='${E(cl.email||'')}' oninput='syncPfMeta()'></div></div>
        <div class='g2' style='margin-top:6px'>
          <div class='f'><label>NIF / IF</label><input id='pfNif' placeholder='001416...' value='${E(cl.nif||'')}' oninput='syncPfMeta()'></div>
          <div class='f'><label>NIC / NIS</label><input id='pfNic' placeholder='00141645...' value='${E(cl.nic||'')}' oninput='syncPfMeta()'></div>
@@ -946,6 +947,11 @@ function openProformaM(keepItems){if(S.u&&!can('pro'))return deny('pro');
      <div class='g2'>
        <button type='button' class='btn bl' onclick='previewProforma()'>${ic('clip',14)} Aperçu & Imprimer</button>
        <button type='button' class='btn gn' onclick='printProformaDirect()'>${ic('dl',14)} Imprimer Direct</button>
+     </div>
+     <div class='g3'>
+       <button type='button' class='btn gn sm' onclick='shareProformaWhatsApp()'>${ic('msg',13)} WhatsApp</button>
+       <button type='button' class='btn ol sm' onclick='shareProformaEmail()'>${ic('up',13)} Email</button>
+       <button type='button' class='btn vi sm' onclick='shareProformaNative()'>${ic('ext',13)} Partager</button>
      </div>`
   );
   renderPfLines();
@@ -962,6 +968,8 @@ function syncPfMeta(){
   if($('pfNic'))p.cl.nic=$('pfNic').value;
   if($('pfRc'))p.cl.rc=$('pfRc').value;
   if($('pfAi'))p.cl.ai=$('pfAi').value;
+  if($('pfTel'))p.cl.tel=$('pfTel').value;
+  if($('pfEmail'))p.cl.email=$('pfEmail').value;
   localStorage.setItem(K,JSON.stringify(S));
 }
 function loadPfClient(idx){
@@ -1084,8 +1092,67 @@ function previewProforma(){
       <button type='button' class='btn ol sm' onclick='openProformaM(true)'>${ic('edit',13)} Modifier</button>
       <button type='button' class='btn bl sm' onclick='printProformaDirect()'>${ic('clip',13)} Imprimer / PDF</button>
       <button type='button' class='btn gn sm' onclick='exportProformaCsv()'>${ic('dl',13)} Excel/CSV</button>
+    </div>
+    <div class='g3 no-print'>
+      <button type='button' class='btn gn sm' onclick='shareProformaWhatsApp()'>${ic('msg',13)} WhatsApp</button>
+      <button type='button' class='btn ol sm' onclick='shareProformaEmail()'>${ic('up',13)} Email</button>
+      <button type='button' class='btn vi sm' onclick='shareProformaNative()'>${ic('ext',13)} Partager</button>
     </div>`
   );
+}
+function buildProformaText(){
+  const p=S.pro,cl=p.cl||{},t=calcPfTotals(),cur=S.wCur||'DA';
+  const lines=[
+    `*SARL MAGHREB INOX*`,
+    `FACTURE PROFORMA N° : ${p.num}`,
+    `Date : ${p.dt}`,
+    ``,
+    `*CLIENT :* ${cl.nom||'-'}`,
+    ...(cl.adr?[`Adresse : ${cl.adr}`]:[]),
+    ...(cl.tel?[`Tél : ${cl.tel}`]:[]),
+    ...(cl.nif?[`NIF : ${cl.nif}`]:[]),
+    ...(cl.nic?[`NIC/NIS : ${cl.nic}`]:[]),
+    ...(cl.rc?[`RC : ${cl.rc}`]:[]),
+    ...(cl.ai?[`AI : ${cl.ai}`]:[]),
+    ``,
+    `*ARTICLES :*`,
+    ..._pfItems.map((it,i)=>`${i+1}. ${it.des} | Qté: ${it.q} | P.U: ${fN(it.pu,2)} | HT: ${fN((+it.q||0)*(+it.pu||0),2)} ${cur}`),
+    ``,
+    `Total H.T. : ${fN(t.ht,2)} ${cur}`,
+    `T.V.A (${t.tvaR}%) : ${fN(t.tva,2)} ${cur}`,
+    `*TOTAL T.T.C. : ${fN(t.ttc,2)} ${cur}*`,
+    `Arrêtée à : ${numToFr(t.ttc,cur)}`,
+    `Paiement : ${p.pay||'CHEQUE OU VIREMENT'}`
+  ];
+  return lines.join('\n');
+}
+function shareProformaWhatsApp(){
+  syncPfMeta();
+  const txt=buildProformaText();
+  let tel=String(S.pro.cl?.tel||'').replace(/[^0-9+]/g,'');
+  if(tel.startsWith('0')&&tel.length===10)tel='213'+tel.slice(1);
+  tel=tel.replace(/^\+/,'');
+  const url=`https://wa.me/${tel}?text=${encodeURIComponent(txt)}`;
+  if(window.AndroidBridge&&typeof window.AndroidBridge.openUri==='function')window.AndroidBridge.openUri(url);
+  else window.open(url,'_blank');
+  tt('Ouverture de WhatsApp...','gn');
+}
+function shareProformaEmail(){
+  syncPfMeta();
+  const p=S.pro,email=String(p.cl?.email||'').trim(),subj=`Facture Proforma N° ${p.num} — SARL MAGHREB INOX`,body=buildProformaText();
+  const url=`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+  if(window.AndroidBridge&&typeof window.AndroidBridge.openUri==='function')window.AndroidBridge.openUri(url);
+  else location.href=url;
+  tt('Ouverture de l\'application Email...','bl');
+}
+function shareProformaNative(){
+  syncPfMeta();
+  const subj=`Facture Proforma N° ${S.pro.num} — SARL MAGHREB INOX`,txt=buildProformaText();
+  if(window.AndroidBridge&&typeof window.AndroidBridge.shareText==='function'){
+    window.AndroidBridge.shareText(subj,txt);return;
+  }
+  if(navigator.share){navigator.share({title:subj,text:txt}).catch(()=>{});return;}
+  try{navigator.clipboard.writeText(txt);tt('Facture copiée dans le presse-papiers !','gn');}catch(e){tt('Utilisez WhatsApp ou Email','in');}
 }
 function printProformaDirect(){
   const html=buildProformaHtml();
