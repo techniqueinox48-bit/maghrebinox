@@ -235,19 +235,26 @@ function cq(id,ok){
 }
 function finMpOf(v){
   v.st='VALIDE';
-  let rem=0;
+  let rem=0,gsMp=null;
   if(v.mpType=='bref'){
     const br=S.bref[v.brefIdx];
-    if(br&&v.kg>0)br.kg=Math.max(0,+(+(br.kg||0)-v.kg).toFixed(2));
+    if(br&&v.kg>0){
+      br.kg=Math.max(0,+(+(br.kg||0)-v.kg).toFixed(2));
+      if(br._row)gsMp={action:'adjustStock',tab:'bref',row:br._row,setQty:br.kg,obs:`Sortie ${v.ofId||v.id} (-${v.kg}kg)`};
+    }
     rem=br?+(br.kg||0):0;v.remKg=rem;
     lg(`MP Refendue OF validée (CQ+Mag): -${v.kg}kg ${br?br.d:''} (Reste: ${fN(rem,1)}kg)`);sv(['val','bref','of','log']);
   }else{
     const b=S.bob.find(x=>x.c==v.code);
-    if(b&&v.kg>0){const o=b.kg||1;b.kg=Math.max(0,+(b.kg-v.kg).toFixed(2));b.m=Math.max(0,Math.round(b.m*(b.kg/o)));}
+    if(b&&v.kg>0){
+      const o=b.kg||1;b.kg=Math.max(0,+(b.kg-v.kg).toFixed(2));b.m=Math.max(0,Math.round(b.m*(b.kg/o)));
+      gsMp={action:'adjustStock',tab:'bob',row:b._row||0,code:b.c,setQty:b.kg,m:b.m,de:b.de,obs:`Sortie ${v.ofId||v.id} (-${v.kg}kg)`};
+    }
     rem=b?+(b.kg||0):0;v.remKg=rem;
     lg(`MP Bobine OF validée (CQ+Mag): -${v.kg}kg #${v.code} (Reste: ${fN(rem,1)}kg)`);sv(['val','bob','of','log']);
   }
-  if(v.ofId){const of=S.of.find(x=>x.id===v.ofId);if(of){of.mpRemKg=rem;if(of.st=='ATT_MP')of.st='EN_COURS';}}
+  if(v.ofId){const of=S.of.find(x=>x.id===v.ofId);if(of){of.mpRemKg=rem;of.mpDeducted=true;if(of.st=='ATT_MP')of.st='EN_COURS';}}
+  if(gsMp&&hasGS())gsPost(gsMp);
   tt(`MP approuvée → Reste en stock : ${fN(rem,1)} kg`,'gn');RND();
 }
 async function mg(id,ok){
@@ -263,22 +270,45 @@ async function mg(id,ok){
   if(v.ty=='PF'){
     if(v.st!='OK_CQ')return tt('Visa CQ requis avant réception','er');
     v.st=ok?'VALIDE':'REJETE';v.mag=S.u.n;
-    if(v.ofId){const o=S.of.find(x=>x.id===v.ofId);if(o)o.st=ok?'TERMINE':'REJETE';ks.push('of');}
+    const o=v.ofId?S.of.find(x=>x.id===v.ofId):null;
+    if(o){o.st=ok?'TERMINE':'REJETE';ks.push('of');}
+    const extraGs=[];
     if(ok){
-      const o=v.ofId?S.of.find(x=>x.id===v.ofId):null;
+      if(o&&o.mpKg>0&&!o.mpDeducted){
+        if(o.mpType=='bref'&&o.brefIdx>=0&&S.bref[o.brefIdx]){
+          const br=S.bref[o.brefIdx];br.kg=Math.max(0,+(+(br.kg||0)-o.mpKg).toFixed(2));o.mpRemKg=br.kg;o.mpDeducted=true;ks.push('bref');
+          if(br._row)extraGs.push({action:'adjustStock',tab:'bref',row:br._row,setQty:br.kg,obs:`Sortie ${o.id} (-${o.mpKg}kg)`});
+        }else if(o.bobC>0){
+          const b=S.bob.find(x=>x.c==o.bobC);
+          if(b){const oldK=b.kg||1;b.kg=Math.max(0,+(b.kg-o.mpKg).toFixed(2));b.m=Math.max(0,Math.round(b.m*(b.kg/oldK)));o.mpRemKg=b.kg;o.mpDeducted=true;ks.push('bob');
+          extraGs.push({action:'adjustStock',tab:'bob',row:b._row||0,code:b.c,setQty:b.kg,m:b.m,de:b.de,obs:`Sortie ${o.id} (-${o.mpKg}kg)`});}
+        }
+      }
+      if(o&&Array.isArray(o.cons)){
+        o.cons.forEach(x=>{
+          if(x.out)return;
+          const c=S.con.find(k=>k.id===x.id);
+          if(c){c.q=Math.max(0,+(c.q-x.q).toFixed(2));x.out=true;if(!ks.includes('con'))ks.push('con');
+          lg(`${S.u.n}: Sortie Consom. ${o.id} → ${c.n} (-${x.q} ${c.u})`);
+          extraGs.push({action:'adjustStock',tab:'con',row:c._row||0,ref:c.ref||'',name:c.n,setQty:c.q,obs:`Conso ${o.id} (-${x.q} ${c.u})`});}
+        });
+      }
       if(o&&o.prodType=='bref'){
-        S.bref.unshift({nu:'304',d:o.des,ep:0,kg:+v.q||0,obs:`Issu de ${o.id}`});ks.push('bref');
+        const brItem={nu:'304',d:o.des,ep:0,kg:+v.q||0,obs:`Issu de ${o.id}`,_row:0};
+        S.bref.unshift(brItem);if(!ks.includes('bref'))ks.push('bref');
+        gsPay={action:'addRow',tab:'bref',values:['304',o.des,0,+v.q||0,`Issu de ${o.id}`]};
         lg(`${S.u.n}: +${v.q} kg Refendue (${o.des})`);
       }else if(o&&o.prodType=='tol'){
         const tl=S.tol.find(x=>o.des.includes(x.d));
-        if(tl){tl.q+=+v.q;tl.pn=+(tl.q*(tl.pu||0)).toFixed(2);}
-        else S.tol.unshift({id:Date.now(),L:2000,W:1000,d:o.des,nu:'304',ep:1.5,q:+v.q,pu:23.8,pn:+(+v.q*23.8).toFixed(2),obs:`Issu de ${o.id}`});
+        if(tl){tl.q+=+v.q;tl.pn=+(tl.q*(tl.pu||0)).toFixed(2);if(tl._row)gsPay={action:'adjustStock',tab:'tol',row:tl._row,setQty:tl.q,obs:`Entrée ${o.id} (+${v.q}F)`};}
+        else{const tlItem={id:Date.now(),_row:0,L:2000,W:1000,d:o.des,nu:'304',ep:1.5,q:+v.q,pu:23.8,pn:+(+v.q*23.8).toFixed(2),obs:`Issu de ${o.id}`};S.tol.unshift(tlItem);gsPay={action:'addRow',tab:'tol',values:[2000,1000,'304',1.5,+v.q,23.8,tlItem.pn,`Issu de ${o.id}`]};}
         ks.push('tol');lg(`${S.u.n}: +${v.q} feuilles (${o.des})`);
       }else{
         const t=S.tub.find(x=>x.ref==v.ref);
-        if(t){t.q+=+v.q;t.pn=+(t.q*(t.pu||0)).toFixed(2);ks.push('tub');gsPay={action:'adjustStock',tab:'tub',row:t._row||0,key:{nu:t.nu,d:t.d,ep:t.ep,s:t.s},setQty:t.q}}
+        if(t){t.q+=+v.q;t.pn=+(t.q*(t.pu||0)).toFixed(2);ks.push('tub');gsPay={action:'adjustStock',tab:'tub',row:t._row||0,key:{nu:t.nu,d:t.d,ep:t.ep,s:t.s},setQty:t.q,obs:`Entrée ${o?o.id:v.id} (+${v.q} pcs)`}}
         lg(`${S.u.n}: +${v.q} ${v.ref}`);
       }
+      if(hasGS())extraGs.forEach(p=>gsPost(p));
     }
   }else{
     if(v.st!='ATT_MAG')return;
@@ -497,7 +527,7 @@ function withdrawOfCons(ofId){
   o.cons.forEach(x=>{
     if(x.out)return;
     const c=S.con.find(k=>k.id===x.id);
-    if(c){c.q=Math.max(0,c.q-x.q);x.out=true;n++;lg(`${S.u.n}: Sortie Consom. ${o.id} → ${c.n} (-${x.q} ${c.u})`);}
+    if(c){c.q=Math.max(0,+(c.q-x.q).toFixed(2));x.out=true;n++;lg(`${S.u.n}: Sortie Consom. ${o.id} → ${c.n} (-${x.q} ${c.u})`);if(hasGS())gsPost({action:'adjustStock',tab:'con',row:c._row||0,ref:c.ref||'',name:c.n,setQty:c.q,obs:`Conso ${o.id} (-${x.q} ${c.u})`});}
   });
   if(n){sv(['con','of','log']);tt(`${n} consommable(s) sorti(s) du stock`,'gn');RND();}
 }
