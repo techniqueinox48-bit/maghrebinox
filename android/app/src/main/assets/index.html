@@ -1521,27 +1521,292 @@ function myProcessKey(){
   if(S.u.r=='op')return'FP08';
   return'CHAIN';
 }
+function parseRecDate(raw){
+  if(!raw)return null;
+  const s=String(raw).trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m){const y=+m[1],mo=+m[2],d=+m[3];if(y>=2000&&y<=2100&&mo>=1&&mo<=12&&d>=1&&d<=31)return{y,m:mo,d,iso:`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`,ym:`${y}-${String(mo).padStart(2,'0')}`};}
+  m=s.match(/^(\d{2})-(\d{1,2})-(\d{1,2})/);
+  if(m){const y=2000+(+m[1]),mo=+m[2],d=+m[3];if(mo>=1&&mo<=12&&d>=1&&d<=31)return{y,m:mo,d,iso:`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`,ym:`${y}-${String(mo).padStart(2,'0')}`};}
+  m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+  if(m){let y=+m[3];if(y<100)y+=2000;const mo=+m[2],d=+m[1];if(y>=2000&&y<=2100&&mo>=1&&mo<=12&&d>=1&&d<=31)return{y,m:mo,d,iso:`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`,ym:`${y}-${String(mo).padStart(2,'0')}`};}
+  return null;
+}
+function detectStockAnomalies(){
+  const dimAnoms=(S.bob||[]).filter(b=>+b.de>0&&+b.di>0&&+b.de<+b.di);
+  const lowBob=(S.bob||[]).filter(b=>+b.kg>0&&+b.kg<1000);
+  const rupTub=(S.tub||[]).filter(x=>!(+x.q>0));
+  const lowCon=(S.con||[]).filter(x=>+x.q<=+x.min);
+  const lowPdr=(S.pdr||[]).filter(x=>+x.q<=+x.min);
+  const lowOut=(S.out||[]).filter(x=>+x.q<=+x.min);
+  const lowHul=(S.hul||[]).filter(x=>+x.q<=+x.min);
+  const total=dimAnoms.length+lowBob.length+rupTub.length+lowCon.length+lowPdr.length+lowOut.length+lowHul.length;
+  return{dimAnoms,lowBob,rupTub,lowCon,lowPdr,lowOut,lowHul,total};
+}
 function calcSmqKpis(){
-  const offres=S.offres||[],fnc=S.fnc||[],eqm=S.eqm||EQM0;
+  const offres=S.offres||[],fnc=S.fnc||[],eqm=S.eqm||[];
   const offTot=offres.length,offWon=offres.filter(x=>x.st=='COMMANDE'||x.st=='LIVRE').length;
-  const txOff=offTot?Math.round(offWon*100/offTot):0;
+  const txOff=offTot?Math.round(offWon*100/offTot):null;
   const recl=fnc.filter(x=>/réclam|client/i.test(x.ty||'')).length;
-  const cmdTot=S.cmd.length,cmdLiv=S.cmd.filter(c=>/livr/i.test(c.st||'')&&!/retour/i.test(c.st||'')).length;
-  const txLiv=cmdTot?Math.round(cmdLiv*100/cmdTot):100;
-  const valPF=S.val.filter(v=>v.ty=='PF');
+  const cmdTot=(S.cmd||[]).length,cmdLiv=(S.cmd||[]).filter(c=>/livr/i.test(c.st||'')&&!/retour/i.test(c.st||'')).length;
+  const txLiv=cmdTot?Math.round(cmdLiv*100/cmdTot):null;
+  const valPF=(S.val||[]).filter(v=>v.ty=='PF');
   const qOkTot=valPF.reduce((a,v)=>a+(+v.q||0),0),qNcTot=valPF.reduce((a,v)=>a+(toNum(v.nc)||0),0);
-  const txConf=(qOkTot+qNcTot)>0?+(qOkTot*100/(qOkTot+qNcTot)).toFixed(1):100;
-  const txNc=(qOkTot+qNcTot)>0?+(qNcTot*100/(qOkTot+qNcTot)).toFixed(1):0;
-  const eqCal=eqm.filter(x=>x.cal).length,txCal=eqm.length?Math.round(eqCal*100/eqm.length):100;
-  return{offTot,offWon,txOff,recl,cmdTot,cmdLiv,txLiv,txConf,txNc,eqCal,eqTot:eqm.length,txCal,fncOpen:fnc.filter(x=>x.st!='Clôturée').length};
+  const txConf=(qOkTot+qNcTot)>0?+(qOkTot*100/(qOkTot+qNcTot)).toFixed(1):null;
+  const txNc=(qOkTot+qNcTot)>0?+(qNcTot*100/(qOkTot+qNcTot)).toFixed(1):null;
+  const eqCal=eqm.filter(x=>x.cal).length,txCal=eqm.length?Math.round(eqCal*100/eqm.length):null;
+  const fmtPct=v=>v===null?'—':v+'%';
+  return{offTot,offWon,txOff,txOffLbl:fmtPct(txOff),recl,cmdTot,cmdLiv,txLiv,txLivLbl:fmtPct(txLiv),txConf,txConfLbl:fmtPct(txConf),txNc,txNcLbl:fmtPct(txNc),eqCal,eqTot:eqm.length,txCal,txCalLbl:fmtPct(txCal),fncOpen:fnc.filter(x=>x.st!='Clôturée').length};
+}
+function extractProdMetrics(rec){
+  let kg=0,pcs=0,sheets=0;
+  if(!rec)return{kg,pcs,sheets};
+  if(rec.ty==='PF'){
+    const q=+rec.q||0;
+    const o=rec.ofId?(S.of||[]).find(x=>x.id===rec.ofId):null;
+    if(o&&o.prodType==='bref'){kg=q;}
+    else if(o&&o.prodType==='tol'){
+      sheets=q;
+      const tl=(S.tol||[]).find(x=>(rec.des||'').includes(x.d));
+      if(tl&&tl.pu>0)kg=+(q*tl.pu).toFixed(2);
+    }else{
+      pcs=q;
+      const t=(S.tub||[]).find(x=>x.ref===rec.ref);
+      if(t&&t.pu>0)kg=+(q*t.pu).toFixed(2);
+    }
+    return{kg,pcs,sheets};
+  }
+  const qStr=String(rec.qte||'');
+  const kgM=qStr.match(/(\d+(?:[.,]\d+)?)\s*kg/i);
+  if(kgM)kg=parseFloat(kgM[1].replace(',','.'))||0;
+  const shM=qStr.match(/(\d+(?:[.,]\d+)?)\s*(?:F\b|feuille)/i);
+  if(shM)sheets=parseFloat(shM[1].replace(',','.'))||0;
+  const pcM=qStr.match(/(\d+(?:[.,]\d+)?)\s*(?:tube|pcs|pce|pièce)/i);
+  if(pcM)pcs=parseFloat(pcM[1].replace(',','.'))||0;
+  if(!kg&&pcs>0){
+    const ep=toNum(rec.ep),nu=nNu(rec.nu)||'304',dn=nu=='430'?7.71:(nu=='316'?7.98:7.93);
+    const des=String(rec.des||'');
+    const tMatch=(S.tub||[]).find(t=>nDim(t.d)===nDim(des)&&(!ep||Math.abs(t.ep-ep)<0.05)&&(!rec.nu||t.nu===nu));
+    if(tMatch&&tMatch.pu>0){kg=+(pcs*tMatch.pu).toFixed(2);}
+    else if(ep>0){
+      const rm=des.match(/[øφ]\s*(\d+(?:[.,]\d+)?)/i),qm=des.match(/(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)/i);
+      if(rm){const D=parseFloat(rm[1].replace(',','.'));if(D>ep)kg=+(pcs*Math.PI*(D-ep)*ep*6*(dn/1000)).toFixed(2);}
+      else if(qm){const A=parseFloat(qm[1].replace(',','.')),B=parseFloat(qm[2].replace(',','.'));if(A>2*ep&&B>2*ep)kg=+(pcs*2*(A+B-2*ep)*ep*6*(dn/1000)).toFixed(2);}
+    }
+  }
+  if(!kg&&sheets>0){
+    const ep=toNum(rec.ep),nu=nNu(rec.nu)||'304',dn=nu=='430'?7.71:(nu=='316'?7.98:7.93);
+    const sm=String(rec.des||'').match(/(\d{3,4})\s*[x×*]\s*(\d{3,4})/);
+    if(sm&&ep>0)kg=+(sheets*(+sm[1]/1000)*(+sm[2]/1000)*ep*dn).toFixed(2);
+  }
+  return{kg,pcs,sheets};
+}
+function unifiedProdRecords(){
+  const out=[],seenVal=new Set();
+  (S.rep||[]).forEach(r=>{
+    if(r.valId)seenVal.add(r.valId);
+    const dt=parseRecDate(r.d1||r.d2),mt=extractProdMetrics(r);
+    out.push({src:'rep',dt,kg:mt.kg,pcs:mt.pcs,sheets:mt.sheets,m:r.m||'',nu:nNu(r.nu)||'',nc:toNum(r.nc)||0});
+  });
+  (S.val||[]).forEach(v=>{
+    if(v.ty!=='PF'||seenVal.has(v.id))return;
+    const dt=parseRecDate(v.dt),mt=extractProdMetrics(v);
+    out.push({src:'val',dt,kg:mt.kg,pcs:mt.pcs,sheets:mt.sheets,m:v.m||'',nu:'',nc:toNum(v.nc)||0});
+  });
+  return out;
+}
+function getDailyStats(targetIso){
+  const iso=targetIso||new Date().toISOString().slice(0,10);
+  const prods=unifiedProdRecords().filter(x=>x.dt&&x.dt.iso===iso);
+  const kg=+(prods.reduce((a,x)=>a+x.kg,0)).toFixed(1);
+  const pcs=Math.round(prods.reduce((a,x)=>a+x.pcs,0));
+  const sheets=Math.round(prods.reduce((a,x)=>a+x.sheets,0));
+  const ofDay=(S.of||[]).filter(o=>{const d=parseRecDate(o.dt);return d&&d.iso===iso;});
+  const mpMvt=(S.mvt||[]).filter(m=>m.dt===iso&&(m.cat==='MP'||m.cat==='BREF')&&m.sens==='OUT');
+  const mpVal=(S.val||[]).filter(v=>{const d=parseRecDate(v.dt);return d&&d.iso===iso&&(v.ty==='MP'||v.ty==='MP_OF')&&v.sens==='OUT';});
+  const mpConsKg=+(mpMvt.length?mpMvt.reduce((a,x)=>a+(+x.qty||0),0):mpVal.reduce((a,x)=>a+(+x.kg||0),0)).toFixed(1);
+  const cmdDay=(S.cmd||[]).filter(c=>{const d=parseRecDate(c.dtCmd);return d&&d.iso===iso;}).length;
+  const valDay=(S.val||[]).filter(v=>{const d=parseRecDate(v.dt);return d&&d.iso===iso;});
+  const fncDay=(S.fnc||[]).filter(f=>{const d=parseRecDate(f.dt);return d&&d.iso===iso;}).length;
+  const hasData=prods.length>0||ofDay.length>0||mpConsKg>0||cmdDay>0||valDay.length>0||fncDay>0;
+  return{iso,hasData,kg:prods.some(x=>x.kg>0)?kg:null,pcs:prods.some(x=>x.pcs>0)?pcs:null,sheets:prods.some(x=>x.sheets>0)?sheets:null,prodCount:prods.length,ofCount:ofDay.length,mpConsKg:mpConsKg>0?mpConsKg:null,cmdCount:cmdDay,cqCount:valDay.length,ncCount:fncDay+valDay.reduce((a,v)=>a+(toNum(v.nc)||0),0)};
+}
+function getMonthlyStats(year){
+  const curY=new Date().getFullYear(),prods=unifiedProdRecords();
+  const ySet=new Set([curY]);
+  prods.forEach(x=>{if(x.dt)ySet.add(x.dt.y);});
+  (S.of||[]).forEach(o=>{const d=parseRecDate(o.dt);if(d)ySet.add(d.y);});
+  (S.cmd||[]).forEach(c=>{const d=parseRecDate(c.dtCmd);if(d)ySet.add(d.y);});
+  const years=[...ySet].sort((a,b)=>b-a);
+  const selY=year&&years.includes(+year)?+year:(prods.some(x=>x.dt&&x.dt.y===curY)?curY:years[0]);
+  const mLbl=['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
+  const months=mLbl.map((lbl,i)=>({m:i+1,lbl,kg:0,pcs:0,sheets:0,repCount:0,ofCount:0,cmdCount:0}));
+  prods.forEach(x=>{
+    if(!x.dt||x.dt.y!==selY)return;
+    const b=months[x.dt.m-1];
+    b.kg=+(b.kg+x.kg).toFixed(1);b.pcs+=Math.round(x.pcs);b.sheets+=Math.round(x.sheets);b.repCount++;
+  });
+  (S.of||[]).forEach(o=>{const d=parseRecDate(o.dt);if(d&&d.y===selY)months[d.m-1].ofCount++;});
+  (S.cmd||[]).forEach(c=>{const d=parseRecDate(c.dtCmd);if(d&&d.y===selY)months[d.m-1].cmdCount++;});
+  const yearKg=+(months.reduce((a,x)=>a+x.kg,0)).toFixed(1);
+  const yearPcs=months.reduce((a,x)=>a+x.pcs,0);
+  const yearSheets=months.reduce((a,x)=>a+x.sheets,0);
+  const yearReps=months.reduce((a,x)=>a+x.repCount,0);
+  const curCalM=selY===curY?new Date().getMonth():months.reduce((acc,x,i)=>x.repCount>0||x.kg>0?i:acc,11);
+  const activeMonth=months[curCalM],prevMonth=curCalM>0?months[curCalM-1]:null;
+  const deltaKgPct=(prevMonth&&prevMonth.kg>0&&activeMonth.kg>0)?+(((activeMonth.kg-prevMonth.kg)/prevMonth.kg)*100).toFixed(1):null;
+  return{year:selY,years,months,yearKg:yearKg>0?yearKg:null,yearPcs:yearPcs>0?yearPcs:null,yearSheets:yearSheets>0?yearSheets:null,yearReps,activeMonth,prevMonth,deltaKgPct};
+}
+function calcGlobalKpis(year,dateIso){
+  const anoms=detectStockAnomalies(),smq=calcSmqKpis();
+  const daily=getDailyStats(dateIso),monthly=getMonthlyStats(year);
+  const bobKg=(S.bob||[]).reduce((a,x)=>a+(+x.kg||0),0);
+  const brefKg=(S.bref||[]).reduce((a,x)=>a+(+x.kg||0),0);
+  const tubPcs=(S.tub||[]).reduce((a,x)=>a+(+x.q||0),0);
+  const tubKg=(S.tub||[]).reduce((a,x)=>a+(+x.q||0)*(+x.pu||0),0);
+  const tpolPcs=(S.tpol||[]).reduce((a,x)=>a+(+x.q||0),0);
+  const tpolKg=(S.tpol||[]).reduce((a,x)=>a+(+x.pn||(+x.q||0)*(+x.pu||0)),0);
+  const tolSheets=(S.tol||[]).reduce((a,x)=>a+(+x.q||0),0);
+  const tolKg=(S.tol||[]).reduce((a,x)=>a+(+x.pn||(+x.q||0)*(+x.pu||0)),0);
+  const totalKg=+(bobKg+brefKg+tubKg+tpolKg+tolKg).toFixed(1);
+  const byNu={'304':0,'316':0,'430':0,'Autres':0};
+  const addNu=(nuRaw,w)=>{if(!(w>0))return;const n=nNu(nuRaw);if(n==='304')byNu['304']+=w;else if(n==='316')byNu['316']+=w;else if(n==='430')byNu['430']+=w;else byNu['Autres']+=w;};
+  (S.bob||[]).forEach(b=>addNu(b.nu||b.nf,+b.kg||0));
+  (S.bref||[]).forEach(b=>addNu(b.nu,+b.kg||0));
+  (S.tub||[]).forEach(t=>addNu(t.nu,(+t.q||0)*(+t.pu||0)));
+  (S.tol||[]).forEach(t=>addNu(t.nu,+t.pn||(+t.q||0)*(+t.pu||0)));
+  Object.keys(byNu).forEach(k=>byNu[k]=+byNu[k].toFixed(1));
+  const consNu={'304':0,'316':0,'430':0,'Autres':0,total:0};
+  const addCons=(nuRaw,w)=>{if(!(w>0))return;consNu.total+=w;const n=nNu(nuRaw);if(n==='304')consNu['304']+=w;else if(n==='316')consNu['316']+=w;else if(n==='430')consNu['430']+=w;else consNu['Autres']+=w;};
+  (S.of||[]).forEach(o=>{if(+o.mpKg>0){const b=(S.bob||[]).find(x=>x.c==o.bobC);addCons(b?b.nu:(o.mpLbl||''),+o.mpKg);}});
+  (S.mvt||[]).filter(m=>(m.cat==='MP'||m.cat==='BREF')&&m.sens==='OUT'&&m.source!=='OF').forEach(m=>addCons(m.des,+m.qty||0));
+  Object.keys(consNu).forEach(k=>consNu[k]=+consNu[k].toFixed(1));
+  const todayIso=new Date().toISOString().slice(0,10);
+  const cmdAll=S.cmd||[];
+  const cmdLiv=cmdAll.filter(c=>/livr/i.test(c.st||'')&&!/retour/i.test(c.st||'')).length;
+  const cmdRet=cmdAll.filter(c=>/retour/i.test(c.st||'')).length;
+  const cmdDelay=cmdAll.filter(c=>{
+    if(/livr/i.test(c.st||'')&&!/retour/i.test(c.st||''))return false;
+    const dlv=parseRecDate(c.dtLiv);
+    return dlv&&dlv.iso<todayIso;
+  }).length+cmdRet;
+  const cmdOpen=Math.max(0,cmdAll.length-cmdLiv);
+  const tncSheets=(S.tnc||[]).reduce((a,x)=>a+(+x.q||0),0);
+  const tncKg=+(S.tnc||[]).reduce((a,x)=>a+(+x.pn||(+x.q||0)*(+x.pu||0)),0).toFixed(1);
+  const pendCQ=(S.val||[]).filter(v=>v.st=='ATT_CQ'||(v.ty=='MP_OF'&&v.cqSt=='ATT_CQ')).length;
+  const pendMag=(S.val||[]).filter(v=>v.st=='OK_CQ'||v.st=='ATT_MAG'||(v.ty=='MP_OF'&&v.magSt=='ATT_MAG')).length;
+  const ncTotalCount=(S.fnc||[]).filter(f=>f.st!=='Clôturée').length+(S.tnc||[]).length+(S.val||[]).filter(v=>v.st==='REJETE').length;
+  const macRun=(S.mac||[]).filter(x=>x.st==='Marche').length,macStop=(S.mac||[]).length-macRun;
+  const ofTot=(S.of||[]).length,ofRun=(S.of||[]).filter(x=>x.st==='EN_COURS').length,ofDone=(S.of||[]).filter(x=>x.st==='TERMINE').length;
+  const services=[
+    {name:'Magasin',st:anoms.dimAnoms.length>0||anoms.rupTub.length>10?'Alerte':(pendMag>0||anoms.lowBob.length>0?'Vigilance':'Opérationnel'),cl:anoms.dimAnoms.length>0?'b-rd':(pendMag>0?'b-bl':'b-gn'),det:`${totalKg>0?fN(totalKg/1000,1)+' t':'—'} • ${pendMag} att. • ${anoms.total} alerte(s)`},
+    {name:'Production / Atelier',st:macRun===0?'Arrêt':(macStop>0?'Partiel':'Actif'),cl:macRun===0?'b-rd':(macStop>0?'b-bl':'b-gn'),det:`${macRun}/${(S.mac||[]).length} machines • ${ofRun} OF actifs`},
+    {name:'Contrôle qualité',st:smq.fncOpen>0?'Alerte NC':(pendCQ>0?'En attente':'Conforme'),cl:smq.fncOpen>0?'b-rd':(pendCQ>0?'b-bl':'b-gn'),det:`${pendCQ} lot(s) CQ • ${smq.fncOpen} FNC • Conf. ${smq.txConfLbl}`},
+    {name:'Synchronisation Cloud',st:!navigator.onLine?'Hors ligne':(cSt==='ok'||gSt==='ok'?'En ligne':(gSt==='ro'?'Lecture CSV':'Local')),cl:!navigator.onLine||cSt==='er'?'b-rd':(cSt==='ok'||gSt==='ok'?'b-gn':'b-bl'),det:`SB: ${hasSB()?(S.dirty.length?S.dirty.length+' file':'OK'):'Off'} • GS: ${hasGS()?(S.gsQ.length?S.gsQ.length+' file':'2-sens'):(hasSheetId()?'CSV':'Off')}`}
+  ];
+  return{
+    stock:{totalKg:totalKg>0?totalKg:null,bobKg,brefKg,bobCount:(S.bob||[]).length,brefCount:(S.bref||[]).length,tubPcs,tubKg:+tubKg.toFixed(1),tpolPcs,tolSheets,tolKg:+tolKg.toFixed(1),lowTotal:anoms.total},
+    mp:{byNu,consNu},
+    prod:{yearKg:monthly.yearKg,yearPcs:monthly.yearPcs,yearSheets:monthly.yearSheets,ofTot,ofRun,ofDone,repCount:(S.rep||[]).length},
+    cmd:{total:cmdAll.length,open:cmdAll.length?cmdOpen:null,delivered:cmdAll.length?cmdLiv:null,delayed:cmdAll.length?cmdDelay:null},
+    qual:{ncTotalCount,tncSheets,tncKg,fncOpen:smq.fncOpen,fncTotal:(S.fnc||[]).length,pendCQ,txConf:smq.txConf,txConfLbl:smq.txConfLbl,txCal:smq.txCal,txCalLbl:smq.txCalLbl},
+    atelier:{macRun,macStop,macTotal:(S.mac||[]).length,repCount:(S.rep||[]).length},
+    services,daily,monthly,anoms,smq
+  };
+}
+function renderSimpleCharts(g){
+  const ms=g.monthly,maxKg=Math.max(0,...ms.months.map(x=>x.kg));
+  const chart1=maxKg>0
+    ?`<svg viewBox='0 0 360 150' style='width:100%;height:auto;display:block;margin-top:6px'>
+        <line x1='10' y1='122' x2='352' y2='122' stroke='var(--bd)' stroke-width='1'/>
+        ${ms.months.map((m,i)=>{
+          const x=14+i*28,h=Math.max(m.kg>0?4:0,Math.round((m.kg/maxKg)*92)),y=122-h,isCur=m.m===ms.activeMonth.m;
+          const valLbl=m.kg>=1000?(m.kg/1000).toFixed(1)+'t':(m.kg>0?Math.round(m.kg):'');
+          return`<g>
+            ${m.kg>0?`<rect x='${x}' y='${y}' width='18' height='${h}' rx='4' fill='${isCur?'var(--gn)':'var(--bl)'}' opacity='${isCur?'1':'0.82'}'/>`:`<rect x='${x}' y='119' width='18' height='3' rx='1.5' fill='var(--el)'/>`}
+            ${valLbl?`<text x='${x+9}' y='${Math.max(11,y-4)}' text-anchor='middle' font-size='7.8' font-weight='700' fill='var(--tx)'>${valLbl}</text>`:''}
+            <text x='${x+9}' y='136' text-anchor='middle' font-size='8' fill='var(--mu)'>${m.lbl}</text>
+          </g>`;
+        }).join('')}
+      </svg>`
+    :`<div class='ks' style='text-align:center;padding:18px 8px;background:var(--bg);border-radius:10px;margin-top:6px'><b>—</b> Aucune donnée de production pondérée (kg) enregistrée pour <b>${ms.year}</b>.</div>`;
+  const nuList=[
+    ['Inox 304',g.mp.byNu['304'],'var(--bl)'],
+    ['Inox 430',g.mp.byNu['430'],'var(--gn)'],
+    ['Inox 316L / 316',g.mp.byNu['316'],'var(--vi)'],
+    ['Autres',g.mp.byNu['Autres'],'var(--mu)']
+  ].filter(x=>x[1]>0);
+  const nuTot=nuList.reduce((a,x)=>a+x[1],0),circ=2*Math.PI*42;
+  let off=0;
+  const chart2=nuTot>0
+    ?`<div style='display:flex;align-items:center;gap:12px;margin-top:8px'>
+        <svg viewBox='0 0 110 110' style='width:98px;height:98px;flex-shrink:0'>
+          <circle cx='55' cy='55' r='42' fill='none' stroke='var(--el)' stroke-width='14'/>
+          ${nuList.map(([lbl,val,col])=>{
+            const seg=(val/nuTot)*circ,el=`<circle cx='55' cy='55' r='42' fill='none' stroke='${col}' stroke-width='14' stroke-dasharray='${seg.toFixed(1)} ${circ.toFixed(1)}' stroke-dashoffset='${(-off).toFixed(1)}' transform='rotate(-90 55 55)'/>`;
+            off+=seg;return el;
+          }).join('')}
+          <text x='55' y='52' text-anchor='middle' font-size='11' font-weight='800' fill='var(--tx)'>${fN(nuTot/1000,1)}t</text>
+          <text x='55' y='64' text-anchor='middle' font-size='7.5' fill='var(--mu)'>Stock kg</text>
+        </svg>
+        <div style='flex:1;display:flex;flex-direction:column;gap:5px'>
+          ${nuList.map(([lbl,val,col])=>{
+            const pct=Math.round(val*100/nuTot);
+            return`<div class='fl ks'><div class='fr'><span style='width:9px;height:9px;border-radius:3px;background:${col};display:inline-block'></span><b style='color:var(--tx)'>${lbl}</b></div><span><b>${fN(val,0)} kg</b> (${pct}%)</span></div>`;
+          }).join('')}
+        </div>
+      </div>`
+    :`<div class='ks' style='text-align:center;padding:18px 8px;background:var(--bg);border-radius:10px;margin-top:6px'><b>—</b> Aucune donnée de stock pondéré par nuance.</div>`;
+  return`<div class='c'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('factory',14)}</div><div><b style='font-size:11.5px'>Production — Évolution mensuelle</b><div class='ks'>Poids net produit (kg) • ${ms.yearReps} rapport(s) en ${ms.year}</div></div></div><select style='width:auto;min-height:28px;padding:2px 8px;font-size:10.5px' onchange="window._dashYear=+this.value;RND()">${ms.years.map(y=>`<option value='${y}' ${y===ms.year?'selected':''}>${y}</option>`).join('')}</select></div>${chart1}</div>`
+    +`<div class='c'><div class='fl'><div class='fr'><div class='ib sm gn'>${ic('coil',14)}</div><div><b style='font-size:11.5px'>Répartition du stock par nuance</b><div class='ks'>Poids réel cumulé (MP + Refendues + Tubes + Tôles en kg)</div></div></div><span class='bg b-sv'>kg</span></div>${chart2}</div>`;
+}
+function accGlobalDash(){
+  const per=window._dashPeriod||'both';
+  const dtIso=window._dashDate||new Date().toISOString().slice(0,10);
+  const g=calcGlobalKpis(window._dashYear,dtIso);
+  const dashV=(val,u='',d=0)=>val===null||val===undefined?'—':`${fN(val,d)}${u?' '+u:''}`;
+  const prodHead=per==='day'?g.daily.kg:g.monthly.yearKg;
+  const prodSub=per==='day'?(g.daily.pcs?`${fN(g.daily.pcs)} pcs`:(g.daily.sheets?`${fN(g.daily.sheets)} F`:'Aujourd\'hui')):(g.monthly.yearPcs?`${fN(g.monthly.yearPcs)} pcs • ${g.monthly.year}`:`Année ${g.monthly.year}`);
+  const team=S.usr.filter(u=>u.r!='adm');
+  return`<div class='c vi' style='padding:11px'>
+      <div class='fl'><div class='fr'><span class='bg b-vi'>MAGHREB INOX</span><span class='bg b-bl'>GLOBAL</span></div><div class='fr'>${can('exp')?`<button class='hb' onclick='openReportsHub()'>${ic('dl',11)} PDF / Excel</button>`:''}${can('exp')?`<button class='hb' onclick='openCloud()'>${ic('cloud',11)} Cloud</button>`:''}</div></div>
+      <div style='font-size:15px;font-weight:800;margin-top:6px'>Dashboard Global — Maghreb Inox</div>
+      <div class='ks'>Vue quotidienne et annuelle • Données réelles temps réel</div>
+      <div class='fl' style='margin-top:8px;gap:6px;flex-wrap:wrap'>
+        <div class='cr' style='margin:0'>${[['both','Both'],['day','Jour'],['year','Mois / Année']].map(([k,l])=>`<button class='ch ${per===k?'on':''}' onclick="window._dashPeriod='${k}';RND()">${l}</button>`).join('')}</div>
+        <div class='fr'><input type='date' value='${dtIso}' onchange="window._dashDate=this.value;RND()" style='width:auto;min-height:28px;padding:2px 6px;font-size:10px'></div>
+      </div>
+    </div>`
+    +`<div class='g2'>
+      <div class='kp' onclick="go('stk')"><div class='fl'><span class='ks'>Stock total (kg)</span><div class='ib sm bl'>${ic('box',14)}</div></div><div class='kv' style='color:var(--bl)'>${dashV(g.stock.totalKg,'',0)}</div><div class='ks'>${g.stock.bobCount} bob. • ${g.stock.brefCount} ref.</div></div>
+      <div class='kp' onclick="go('dec')"><div class='fl'><span class='ks'>Production nette (kg)</span><div class='ib sm gn'>${ic('factory',14)}</div></div><div class='kv' style='color:var(--gn)'>${dashV(prodHead,'',0)}</div><div class='ks'>${prodSub}</div></div>
+      <div class='kp' onclick="S.tab='rap';S.ps='cmd';RND()"><div class='fl'><span class='ks'>Commandes en cours</span><div class='ib sm vi'>${ic('truck',14)}</div></div><div class='kv'>${dashV(g.cmd.open)}</div><div class='ks'>${g.cmd.total?`${g.cmd.delivered} livrées • ${g.cmd.delayed} retard`:'Aucune commande'}</div></div>
+      <div class='kp' onclick='openFncM()'><div class='fl'><span class='ks'>Non-conformités</span><div class='ib sm rd'>${ic('shield',14)}</div></div><div class='kv' style='color:${g.qual.ncTotalCount>0?'var(--rd)':'var(--gn)'}'>${g.qual.ncTotalCount}</div><div class='ks'>${g.qual.fncOpen} FNC • ${g.qual.tncSheets} F tôles NC</div></div>
+    </div>`
+    +(per==='both'||per==='day'?`<div class='c bl'><div class='fl'><b style='font-size:11.3px'>${ic('clip',13)} Vue Quotidienne — ${E(g.daily.iso)}</b><span class='bg ${g.daily.hasData?'b-gn':'b-sv'}'>${g.daily.hasData?'Actif':'Aucune donnée'}</span></div><div class='g3' style='margin-top:6px'><div class='ks'>Prod. kg<br><b style='color:var(--tx)'>${dashV(g.daily.kg,'kg',1)}</b></div><div class='ks'>Tubes / Tôles<br><b style='color:var(--tx)'>${g.daily.pcs!==null?fN(g.daily.pcs)+' pcs':'—'} / ${g.daily.sheets!==null?fN(g.daily.sheets)+' F':'—'}</b></div><div class='ks'>MP Conso.<br><b style='color:var(--tx)'>${dashV(g.daily.mpConsKg,'kg',1)}</b></div></div><div class='ks' style='margin-top:4px'>OF du jour: <b>${g.daily.ofCount||'—'}</b> • Contrôles CQ: <b>${g.daily.cqCount||'—'}</b> • Commandes BL: <b>${g.daily.cmdCount||'—'}</b></div></div>`:'')
+    +(per==='both'||per==='year'?`<div class='c gn'><div class='fl'><b style='font-size:11.3px'>${ic('layers',13)} Vue Mensuelle & Annuelle — ${g.monthly.year}</b><span class='bg ${g.monthly.deltaKgPct===null?'b-sv':g.monthly.deltaKgPct>=0?'b-gn':'b-rd'}'>${g.monthly.deltaKgPct===null?'Δ —':(g.monthly.deltaKgPct>=0?'+':'')+g.monthly.deltaKgPct+'% vs '+g.monthly.prevMonth.lbl}</span></div><div class='g3' style='margin-top:6px'><div class='ks'>Mois (${g.monthly.activeMonth.lbl})<br><b style='color:var(--tx)'>${g.monthly.activeMonth.kg>0?fN(g.monthly.activeMonth.kg,0)+' kg':'—'}</b></div><div class='ks'>Cumul ${g.monthly.year}<br><b style='color:var(--tx)'>${dashV(g.monthly.yearKg,'kg',0)}</b></div><div class='ks'>Volumes séparés<br><b style='color:var(--tx)'>${g.monthly.yearPcs?fN(g.monthly.yearPcs)+' pcs':'—'} • ${g.monthly.yearSheets?fN(g.monthly.yearSheets)+' F':'—'}</b></div></div></div>`:'')
+    +renderSimpleCharts(g)
+    +`<div class='c'><div class='st'><span class='st-l'>${ic('layers',14)} Indicateurs par Département (Unités indépendantes)</span></div><div class='g2'>
+      <div class='kp' style='padding:8px' onclick="go('stk')"><b style='font-size:10.5px;color:var(--bl)'>Stock</b><div class='ks' style='margin-top:3px'>Total: <b>${dashV(g.stock.totalKg,'kg',0)}</b><br>Bobines: <b>${g.stock.bobCount}</b> (+${g.stock.brefCount} ref.)<br>Tubes: <b>${fN(g.stock.tubPcs)} pcs</b> • Tôles: <b>${fN(g.stock.tolSheets)} F</b><br>Alertes stock bas: <b style='color:${g.stock.lowTotal?'var(--rd)':'var(--gn)'}'>${g.stock.lowTotal}</b></div></div>
+      <div class='kp' style='padding:8px' onclick="goCat('mp')"><b style='font-size:10.5px;color:var(--vi)'>Matières premières</b><div class='ks' style='margin-top:3px'>Stock 304: <b>${g.mp.byNu['304']>0?fN(g.mp.byNu['304'],0)+' kg':'—'}</b><br>Stock 316L: <b>${g.mp.byNu['316']>0?fN(g.mp.byNu['316'],0)+' kg':'—'}</b> • 430: <b>${g.mp.byNu['430']>0?fN(g.mp.byNu['430'],0)+' kg':'—'}</b><br>Conso. MP: <b>${g.mp.consNu.total>0?fN(g.mp.consNu.total,0)+' kg':'—'}</b></div></div>
+      <div class='kp' style='padding:8px' onclick="go('dec')"><b style='font-size:10.5px;color:var(--gn)'>Production</b><div class='ks' style='margin-top:3px'>Net (${g.monthly.year}): <b>${dashV(g.prod.yearKg,'kg',0)}</b><br>Ordres OF: <b>${g.prod.ofTot}</b> (${g.prod.ofRun} en cours, ${g.prod.ofDone} finis)<br>Jour: <b>${dashV(g.daily.kg,'kg',1)}</b></div></div>
+      <div class='kp' style='padding:8px' onclick="S.tab='rap';S.ps='cmd';RND()"><b style='font-size:10.5px;color:var(--bl)'>Commandes (BL)</b><div class='ks' style='margin-top:3px'>Ouvertes: <b>${dashV(g.cmd.open)}</b><br>Livrées: <b>${dashV(g.cmd.delivered)}</b><br>Retard / Retour: <b style='color:${g.cmd.delayed?'var(--rd)':'var(--tx)'}'>${dashV(g.cmd.delayed)}</b></div></div>
+      <div class='kp' style='padding:8px' onclick="go('val')"><b style='font-size:10.5px;color:var(--rd)'>Qualité (FP10)</b><div class='ks' style='margin-top:3px'>Conformité: <b>${g.qual.txConfLbl}</b> • Étalon.: <b>${g.qual.txCalLbl}</b><br>Attente CQ: <b>${g.qual.pendCQ}</b> lot(s)<br>Tôles NC: <b>${g.qual.tncSheets} F</b> (${fN(g.qual.tncKg,0)} kg)</div></div>
+      <div class='kp' style='padding:8px' onclick="S.tab='rap';S.ps='mac';RND()"><b style='font-size:10.5px;color:var(--gn)'>Atelier</b><div class='ks' style='margin-top:3px'>En marche: <b style='color:var(--gn)'>${g.atelier.macRun}</b> / ${g.atelier.macTotal}<br>À l'arrêt: <b style='color:${g.atelier.macStop?'var(--rd)':'var(--tx)'}'>${g.atelier.macStop}</b><br>Rapports: <b>${g.atelier.repCount}</b></div></div>
+    </div></div>`
+    +`<div class='c'><div class='st'><span class='st-l'>${ic('shield',14)} État des services</span></div>${g.services.map(sv=>`<div class='li-row' style='align-items:center'><div style='flex:1;min-width:0'><b style='font-size:11.2px'>${sv.name}</b><div class='ks'>${sv.det}</div></div><span class='bg ${sv.cl}'>${sv.st}</span></div>`).join('')}</div>`
+    +processusBanner('CHAIN')
+    +(can('usr')?`<div class='u-sec vi'><div class='st' style='margin-bottom:2px'><span class='st-l'>${ic('sliders',13)} Distribution des Permissions (${team.length} comptes)</span><button class='hb' onclick='addUsrM()'>${ic('userP',12)} +</button></div><div style='display:flex;flex-direction:column;gap:6px'>${team.map(u=>{const rm2=roleMeta(u.r),up=getPerms(u),cust=hasCustom(u),on=isOnline(u);return`<div class='dm' onclick="editPermsM('${u.p}')"><div class='fr' style='min-width:0;flex:1'><div class='ib sm ${rm2.cl}'>${ic(rm2.ic,14)}</div><div style='min-width:0'><b style='font-size:11px'>${E(u.n)} <i class='dot ${on?'d-ok':'d-lo'}' style='display:inline-block'></i></b><div class='ks'>${E(u.l)} • ${on?`<b style='color:var(--gn)'>En ligne</b>`:'Hors ligne'}</div></div></div><div class='fr'><span class='bg ${cust?'b-rd':'b-'+rm2.cl}'>${up.length}/${ALL_P.length}${cust?' *':''}</span><span class='btn ol sm' style='min-height:26px;padding:3px 8px'>${ic('key',11)} Droits</span></div></div>`}).join('')}</div></div>`:'')
+    +`<div class='g4'><button class='hb' onclick='openAchatsM()'>${ic('tag',11)} Achats (${(S.ach||[]).length})</button><button class='hb' onclick='openClientsM()'>${ic('users',11)} Clients (${(S.clients||[]).length})</button><button class='hb' onclick='openMvtM()'>${ic('sync',11)} Mvts (${(S.mvt||[]).length})</button>${can('exp')?`<button class='hb' onclick='exportFullExcel()'>${ic('dl',11)} Excel</button>`:`<button class='hb' onclick='printExecReportPdf()'>${ic('print',11)} PDF</button>`}</div>`
+    +syncStrip()+logCard('Audit global récent',S.log.slice(0,5));
 }
 function processusBanner(pk){
   const k=pk||myProcessKey(),kp=calcSmqKpis();
   const pr=PROCESSUS_SMQ[k];
   if(!pr){
-    return `<div class='u-sec vi'><div class='fl'><div class='fr'><div class='ib sm vi'>${ic('layers',15)}</div><div><b style='font-size:11.5px'>Système Processus ISO — FP04 → FP06 → FP08 → FP10</b><div class='ks'>Conformité: <b>${kp.txConf}%</b> (≥95%) • Étalon.: <b>${kp.txCal}%</b> • FNC: <b>${kp.fncOpen}</b></div></div></div><button class='btn vi sm' onclick="openProcessusM('CHAIN')">Processus</button></div><div class='g4'><button class='hb' onclick="openOffresM()">FP04 Offres</button><button class='hb' onclick="printDailyStockReport('MP')">FP06 Rapp.MP</button><button class='hb' onclick="openFncM()">FNC (${(S.fnc||[]).length})</button><button class='hb' onclick="openEqmM()">Étalon. ${kp.txCal}%</button></div></div>`;
+    return `<div class='u-sec vi'><div class='fl'><div class='fr'><div class='ib sm vi'>${ic('layers',15)}</div><div><b style='font-size:11.5px'>Système Processus ISO — FP04 → FP06 → FP08 → FP10</b><div class='ks'>Conformité: <b>${kp.txConfLbl}</b> (≥95%) • Étalon.: <b>${kp.txCalLbl}</b> • FNC: <b>${kp.fncOpen}</b></div></div></div><button class='btn vi sm' onclick="openProcessusM('CHAIN')">Processus</button></div><div class='g4'><button class='hb' onclick="openOffresM()">FP04 Offres</button><button class='hb' onclick="printDailyStockReport('MP')">FP06 Rapp.MP</button><button class='hb' onclick="openFncM()">FNC (${(S.fnc||[]).length})</button><button class='hb' onclick="openEqmM()">Étalon. ${kp.txCalLbl}</button></div></div>`;
   }
-  return `<div class='u-sec ${pr.cl}'><div class='fl'><div class='fr'><div class='ib sm ${pr.cl}'>${ic(pr.ic,15)}</div><div style='min-width:0'><b style='font-size:11.3px'>${pr.code} — ${pr.name}</b><div class='ks'>Pilote : ${E(pr.pilote)}</div></div></div><button class='btn ${pr.cl} sm' onclick="openProcessusM('${k}')">Logigramme</button></div><div class='fr' style='flex-wrap:wrap'>${k=='FP04'?`<button class='hb' onclick='openOffresM()'>${ic('tag',11)} Offres/BC (${kp.offTot})</button><button class='hb' onclick="printDailyStockReport('PF')">${ic('print',11)} Rapp. Stock PF</button><button class='hb' onclick="openFncM('recl')">${ic('alert',11)} Réclamations (${kp.recl})</button>`:k=='FP06'?`<button class='hb' onclick="printDailyStockReport('MP')">${ic('print',11)} Rapp. Stock MP</button><button class='hb' onclick="printDailyStockReport('PF')">${ic('print',11)} Rapp. Stock PF</button><button class='hb' onclick='openOffresM()'>${ic('truck',11)} Ventes / BL</button>`:k=='FP10'?`${can('cq')?`<button class='hb' style='border-color:var(--bl);color:var(--bl)' onclick="openNewCqModal()">${ic('plus',11)} Nouveau Contrôle</button>`:''}<button class='hb' onclick='openEqmM()'>${ic('scale',11)} Étalonnage (${kp.txCal}%)</button><button class='hb' onclick='openFncM()'>${ic('alert',11)} Fiches NC (${kp.fncOpen})</button><button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',11)} QCP Process</button>`:`<button class='hb' onclick="go('dec')">${ic('clip',11)} Ordres OF (${S.of.length})</button><button class='hb' onclick='openFncM()'>${ic('alert',11)} Zone NC (${kp.fncOpen})</button><button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',11)} Autocontrôle</button>`}</div></div>`;
+  return `<div class='u-sec ${pr.cl}'><div class='fl'><div class='fr'><div class='ib sm ${pr.cl}'>${ic(pr.ic,15)}</div><div style='min-width:0'><b style='font-size:11.3px'>${pr.code} — ${pr.name}</b><div class='ks'>Pilote : ${E(pr.pilote)}</div></div></div><button class='btn ${pr.cl} sm' onclick="openProcessusM('${k}')">Logigramme</button></div><div class='fr' style='flex-wrap:wrap'>${k=='FP04'?`<button class='hb' onclick='openOffresM()'>${ic('tag',11)} Offres/BC (${kp.offTot})</button><button class='hb' onclick="printDailyStockReport('PF')">${ic('print',11)} Rapp. Stock PF</button><button class='hb' onclick="openFncM('recl')">${ic('alert',11)} Réclamations (${kp.recl})</button>`:k=='FP06'?`<button class='hb' onclick="printDailyStockReport('MP')">${ic('print',11)} Rapp. Stock MP</button><button class='hb' onclick="printDailyStockReport('PF')">${ic('print',11)} Rapp. Stock PF</button><button class='hb' onclick='openOffresM()'>${ic('truck',11)} Ventes / BL</button>`:k=='FP10'?`${can('cq')?`<button class='hb' style='border-color:var(--bl);color:var(--bl)' onclick="openNewCqModal()">${ic('plus',11)} Nouveau Contrôle</button>`:''}<button class='hb' onclick='openEqmM()'>${ic('scale',11)} Étalonnage (${kp.txCalLbl})</button><button class='hb' onclick='openFncM()'>${ic('alert',11)} Fiches NC (${kp.fncOpen})</button><button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',11)} QCP Process</button>`:`<button class='hb' onclick="go('dec')">${ic('clip',11)} Ordres OF (${S.of.length})</button><button class='hb' onclick='openFncM()'>${ic('alert',11)} Zone NC (${kp.fncOpen})</button><button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',11)} Autocontrôle</button>`}</div></div>`;
 }
 function openProcessusM(tab){
   const t=tab||myProcessKey(),kp=calcSmqKpis();
@@ -1552,10 +1817,10 @@ function openProcessusM(tab){
       +`<div class='c bl ks' style='padding:8px'><b>Circuit Officiel :</b><br><b>1. FP04 Commercial</b> (Demande → Proforma → BC) → <b>2. FP06 Logistique</b> (Stock / MP / BSM) ↔ <b>3. FP08 Production</b> (OF → Série → Rapport) ↔ <b>4. FP10 Qualité</b> (Contrôle MP/Cours/PF + QCP) → <b>Stockage PF & Livraison Client (BL)</b></div>`
       +`<div class='st' style='margin-top:4px'><span>Indicateurs de Suivi SMQ (Temps Réel)</span></div>`
       +`<div class='g2'>
-        <div class='kp' onclick='openOffresM()'><div class='ks'>FP04 • Offres → BC</div><div class='kv' style='color:var(--gn)'>${kp.offWon}/${kp.offTot} (${kp.txOff}%)</div><div class='ks'>Réclamations: <b>${kp.recl}</b> (Cible ≤1)</div></div>
-        <div class='kp' onclick="S.tab='rap';S.ps='cmd';cm();RND()"><div class='ks'>FP06 • Taux Service BL</div><div class='kv' style='color:${kp.txLiv>=60?'var(--gn)':'var(--rd)'}'>${kp.txLiv}%</div><div class='ks'>Cible ≥ 60% • ${kp.cmdLiv}/${kp.cmdTot} livrées</div></div>
-        <div class='kp' onclick='openFncM()'><div class='ks'>FP08 • Taux Rebut / NC</div><div class='kv' style='color:${kp.txNc<=5?'var(--gn)':'var(--rd)'}'>${kp.txNc}%</div><div class='ks'>Cible ≤ 5% • ${kp.fncOpen} FNC ouvertes</div></div>
-        <div class='kp' onclick='openEqmM()'><div class='ks'>FP10 • Conformité / Étal.</div><div class='kv' style='color:${kp.txConf>=95&&kp.txCal==100?'var(--gn)':'var(--rd)'}'>${kp.txConf}% / ${kp.txCal}%</div><div class='ks'>Cibles: ≥95% OF • 100% Étal.</div></div>
+        <div class='kp' onclick='openOffresM()'><div class='ks'>FP04 • Offres → BC</div><div class='kv' style='color:var(--gn)'>${kp.offTot?`${kp.offWon}/${kp.offTot} (${kp.txOffLbl})`:'—'}</div><div class='ks'>Réclamations: <b>${kp.recl}</b> (Cible ≤1)</div></div>
+        <div class='kp' onclick="S.tab='rap';S.ps='cmd';cm();RND()"><div class='ks'>FP06 • Taux Service BL</div><div class='kv' style='color:${kp.txLiv===null?'var(--mu)':kp.txLiv>=60?'var(--gn)':'var(--rd)'}'>${kp.txLivLbl}</div><div class='ks'>Cible ≥ 60% • ${kp.cmdTot?`${kp.cmdLiv}/${kp.cmdTot} livrées`:'Aucune commande'}</div></div>
+        <div class='kp' onclick='openFncM()'><div class='ks'>FP08 • Taux Rebut / NC</div><div class='kv' style='color:${kp.txNc===null?'var(--mu)':kp.txNc<=5?'var(--gn)':'var(--rd)'}'>${kp.txNcLbl}</div><div class='ks'>Cible ≤ 5% • ${kp.fncOpen} FNC ouvertes</div></div>
+        <div class='kp' onclick='openEqmM()'><div class='ks'>FP10 • Conformité / Étal.</div><div class='kv' style='color:${kp.txConf===null?'var(--mu)':kp.txConf>=95&&kp.txCal==100?'var(--gn)':'var(--rd)'}'>${kp.txConfLbl} / ${kp.txCalLbl}</div><div class='ks'>Cibles: ≥95% OF • 100% Étal.</div></div>
       </div>`
       +`<div class='g2' style='margin-top:6px'><button class='btn gn sm' onclick='openOffresM()'>${ic('tag',13)} Pipeline Commercial FP04</button><button class='btn rd sm' onclick='openFncM()'>${ic('alert',13)} FNC & Réclamations</button><button class='btn bl sm' onclick='openEqmM()'>${ic('scale',13)} Étalonnage FP10</button><button class='btn ol sm' onclick="printDailyStockReport('PF')">${ic('print',13)} Rapp. Stock PF</button></div>`);
     return;
@@ -2351,13 +2616,13 @@ function execKpiDashboardHtml(){
     <div class='fl'><div class='fr'><div class='ib sm vi'>${ic('layers',15)}</div><div><b style='font-size:11.8px'>Tableau de Bord Exécutif — Maghreb Inox</b><div class='ks'>Stock • Production • Qualité • Achats • Commercial</div></div></div><button class='btn vi sm' onclick='openReportsHub()'>${ic('dl',12)} Rapports</button></div>
     <div class='g2' style='margin-top:8px'>
       <div class='kp' style='padding:8px'><span class='ks'>Matières 1ères</span><div class='kv' style='font-size:14.5px;color:var(--bl)'>${fN((st.bk+st.brKg)/1e3,1)} t</div><div class='ks'>${S.bob.length} bob. • ${S.bref.length} ref.</div></div>
-      <div class='kp' style='padding:8px'><span class='ks'>Conformité CQ</span><div class='kv' style='font-size:14.5px;color:${st.kp.txConf>=95?'var(--gn)':'var(--rd)'}'>${st.kp.txConf}%</div><div class='ks'>FNC: ${st.kp.fncOpen} • Étalon: ${st.kp.txCal}%</div></div>
+      <div class='kp' style='padding:8px'><span class='ks'>Conformité CQ</span><div class='kv' style='font-size:14.5px;color:${st.kp.txConf===null?'var(--mu)':st.kp.txConf>=95?'var(--gn)':'var(--rd)'}'>${st.kp.txConfLbl}</div><div class='ks'>FNC: ${st.kp.fncOpen} • Étalon: ${st.kp.txCalLbl}</div></div>
       <div class='kp' style='padding:8px'><span class='ks'>Tubes & Tôles PF</span><div class='kv' style='font-size:14.5px'>${fN(st.tq)} / ${fN(st.tolQ)}</div><div class='ks'>${st.tRup} rupt. tubes • ${st.tncQ} NC</div></div>
       <div class='kp' style='padding:8px'><span class='ks'>Ordres OF / Achats</span><div class='kv' style='font-size:14.5px;color:var(--gn)'>${st.ofDone}/${st.ofTot} OF</div><div class='ks'>${st.achOpen} achat(s) • ${st.mvtTot} mvts</div></div>
     </div>
     <div style='margin-top:8px;display:flex;flex-direction:column;gap:5px'>
       <div><div class='fl ks'><span>Répartition MP par Nuance</span><span>304: <b>${p3}%</b> • 430: <b>${p4}%</b>${p6?` • 316: <b>${p6}%</b>`:''}</span></div><div style='height:7px;border-radius:99px;background:var(--el);overflow:hidden;display:flex;margin-top:3px'><div style='width:${p3}%;background:var(--bl)'></div><div style='width:${p4}%;background:var(--gn)'></div><div style='width:${p6}%;background:var(--vi)'></div></div></div>
-      <div><div class='fl ks'><span>Avancement Ordres OF</span><span><b>${ofPct}%</b> terminés (${st.ofRun} en cours, ${st.ofCq} att. CQ)</span></div><div style='height:7px;border-radius:99px;background:var(--el);overflow:hidden;margin-top:3px'><div style='width:${ofPct}%;height:100%;background:var(--gn)'></div></div></div>
+      <div><div class='fl ks'><span>Avancement Ordres OF</span><span><b>${st.ofTot?ofPct+'%':'—'}</b> terminés (${st.ofRun} en cours, ${st.ofCq} att. CQ)</span></div><div style='height:7px;border-radius:99px;background:var(--el);overflow:hidden;margin-top:3px'><div style='width:${ofPct}%;height:100%;background:var(--gn)'></div></div></div>
     </div>
     <div class='g4' style='margin-top:8px'>
       <button class='hb' onclick='printExecReportPdf()'>${ic('print',11)} PDF Dir.</button>
@@ -2370,7 +2635,7 @@ function execKpiDashboardHtml(){
 function exportFullExcel(){
   const st=calcExecStats(),dt=new Date().toISOString().slice(0,10);
   exportExcelWorkbook(`MaghrebInox_ERP_${dt}.xls`,[
-    {name:'Synthese_KPI',rows:[['Indicateur','Valeur','Unité','Détail'],['Stock Bobines Mères',+(st.bk/1000).toFixed(2),'t',`${S.bob.length} bobines`],['Stock Bobines Refendues',+(st.brKg/1000).toFixed(2),'t',`${S.bref.length} lots`],['Stock Tubes Finis',st.tq,'pcs',`${st.tRup} ruptures / ${Math.round(st.tKg)} kg`],['Stock Tôles',st.tolQ,'feuilles',`${st.tncQ} tôles NC`],['Ordres de Fabrication',st.ofTot,'OF',`${st.ofDone} terminés, ${st.ofRun} en cours`],['Taux Conformité CQ',st.kp.txConf,'%','Objectif ≥ 95%'],['Fiches NC Ouvertes',st.kp.fncOpen,'FNC','Zone NC'],['Étalonnage Instruments',st.kp.txCal,'%','FP10-SMQ'],['Commandes BL',S.cmd.length,'BL',`${st.kp.txLiv}% livrées`],['Achats en cours',st.achOpen,'BC',`${(S.ach||[]).length} total`],['Mouvements Stock',st.mvtTot,'mvts','Traçabilité unifiée']]},
+    {name:'Synthese_KPI',rows:[['Indicateur','Valeur','Unité','Détail'],['Stock Bobines Mères',+(st.bk/1000).toFixed(2),'t',`${S.bob.length} bobines`],['Stock Bobines Refendues',+(st.brKg/1000).toFixed(2),'t',`${S.bref.length} lots`],['Stock Tubes Finis',st.tq,'pcs',`${st.tRup} ruptures / ${Math.round(st.tKg)} kg`],['Stock Tôles',st.tolQ,'feuilles',`${st.tncQ} tôles NC`],['Ordres de Fabrication',st.ofTot,'OF',`${st.ofDone} terminés, ${st.ofRun} en cours`],['Taux Conformité CQ',st.kp.txConf===null?'—':st.kp.txConf,'%','Objectif ≥ 95%'],['Fiches NC Ouvertes',st.kp.fncOpen,'FNC','Zone NC'],['Étalonnage Instruments',st.kp.txCal===null?'—':st.kp.txCal,'%','FP10-SMQ'],['Commandes BL',S.cmd.length,'BL',`${st.kp.txLivLbl} livrées`],['Achats en cours',st.achOpen,'BC',`${(S.ach||[]).length} total`],['Mouvements Stock',st.mvtTot,'mvts','Traçabilité unifiée']]},
     {name:'Bobines_MP',rows:[['Code','N° Bobine','Nuance','Ép (mm)','Larg (mm)','Poids (kg)','Long (m)','ØExt'],...S.bob.map(b=>[b.c,b.num,b.nf,b.ep,b.l,b.kg,b.m,b.de])]},
     {name:'Bobines_Refendues',rows:[['Nuance','Dimension','Ép (mm)','Poids (kg)','Obs'],...S.bref.map(b=>[b.nu,b.d,b.ep,b.kg,b.obs||''])]},
     {name:'Tubes_PF',rows:[['Réf','Nuance','Forme','Dim','Ép','Qté','Surface','Pu (kg)','Net (kg)','Obs'],...S.tub.map(t=>[t.ref,t.nu,t.f,t.d,t.ep,t.q,t.s,t.pu||0,+(t.q*(t.pu||0)).toFixed(2),t.obs||''])]},
@@ -2393,8 +2658,8 @@ function printExecReportPdf(){
     +`<tr><td><b>Produits Finis</b></td><td>Tubes Inox & Tôles</td><td><b>${fN(st.tq)} tubes • ${fN(st.tolQ)} tôles</b></td><td>${st.tRup} rupture(s) tubes • ${st.tncQ} tôles NC • ${fN(st.tKg,1)} kg tubes</td></tr>`
     +`<tr><td><b>Maintenance & Atelier</b></td><td>Consommables / PDR / Outillage / Huiles</td><td><b>${S.con.length+S.pdr.length+S.out.length+S.hul.length} réf.</b></td><td>${st.lowCon} consommables bas • ${st.lowPdr} PDR seuil bas</td></tr>`
     +`<tr><td><b>Production (FP08)</b></td><td>Ordres de Fabrication (OF)</td><td><b>${st.ofDone}/${st.ofTot} terminés</b></td><td>${st.ofRun} en cours • ${st.ofCq} en attente CQ • ${S.mac.filter(x=>x.st=='Marche').length}/${S.mac.length} machines actives</td></tr>`
-    +`<tr><td><b>Qualité (FP10)</b></td><td>Taux Conformité & Métrologie</td><td><b>${st.kp.txConf}%</b> (Obj ≥95%)</td><td>${st.kp.fncOpen} FNC ouvertes • ${st.kp.txCal}% instruments étalonnés (${st.kp.eqCal}/${st.kp.eqTot})</td></tr>`
-    +`<tr><td><b>Commercial (FP04)</b></td><td>Offres Proforma & Commandes BL</td><td><b>${st.kp.offTot} offres • ${S.cmd.length} BL</b></td><td>Conversion offres: ${st.kp.txOff}% • Livraison BL: ${st.kp.txLiv}%</td></tr>`
+    +`<tr><td><b>Qualité (FP10)</b></td><td>Taux Conformité & Métrologie</td><td><b>${st.kp.txConfLbl}</b> (Obj ≥95%)</td><td>${st.kp.fncOpen} FNC ouvertes • ${st.kp.txCalLbl} instruments étalonnés (${st.kp.eqCal}/${st.kp.eqTot})</td></tr>`
+    +`<tr><td><b>Commercial (FP04)</b></td><td>Offres Proforma & Commandes BL</td><td><b>${st.kp.offTot} offres • ${S.cmd.length} BL</b></td><td>Conversion offres: ${st.kp.txOffLbl} • Livraison BL: ${st.kp.txLivLbl}</td></tr>`
     +`<tr><td><b>Achats & Traçabilité</b></td><td>Bons d'Achat & Mouvements Stock</td><td><b>${(S.ach||[]).length} achats • ${st.mvtTot} mvts</b></td><td>${st.achOpen} achat(s) en attente réception</td></tr>`
     +`</tbody></table>`
     +`<div class='box'><b>Derniers Mouvements Stock & Production (15 récents) :</b><table><thead><tr><th>Date</th><th>Cat.</th><th>Sens</th><th>Désignation</th><th>Qté</th><th>Source</th><th>Par</th></tr></thead><tbody>${(S.mvt||[]).slice(0,15).map(m=>`<tr><td>${E(m.dt)} ${E(m.tm)}</td><td>${E(m.cat)}</td><td><b>${E(m.sens)}</b></td><td>${E(m.des)}</td><td>${m.qty} ${E(m.unit)}</td><td>${E(m.source)} ${E(m.refDoc)}</td><td>${E(m.by)}</td></tr>`).join('')||'<tr><td colspan="7">Aucun mouvement enregistré.</td></tr>'}</tbody></table></div>`
@@ -2604,7 +2869,7 @@ function accMag(preview){
     <div class='qa' onclick="goCat('pdr')"><div class='ib sm rd'>${ic('wrench',15)}</div>PDR</div>
     <div class='qa' onclick="S.tab='rap';S.ps='cmd';RND()"><div class='ib sm gn'>${ic('truck',15)}</div>BL (${S.cmd.length})</div>
   </div>`
-  +`<div class='c rd'><div class='fl'><div class='fr'><div class='ib sm rd'>${ic('alert',15)}</div><b style='font-size:11px;color:var(--rd)'>Alertes Magasin</b></div><span class='bg b-rd'>#19, #26${lowC.length+lowP.length?` + ${lowC.length+lowP.length}`:''}</span></div><div class='ks' style='margin-top:5px'>• <b>CODE 19</b> : Ø ext 166 &lt; Ø int 508 mm (258 kg)<br>• <b>CODE 26</b> : APIRAM fin de bobine 771 kg (65 m)${lowP.length?`<br>• <b>Pièces PDR basses :</b> ${lowP.map(p=>E(p.n)).join(', ')}`:''}${lowC.length?`<br>• <b>Consommables bas :</b> ${lowC.map(c=>E(c.n)).join(', ')}`:''}</div></div>`
+  +(()=>{const an=detectStockAnomalies(),lines=[];an.dimAnoms.forEach(b=>lines.push(`• <b>CODE ${b.c}</b> (${E(b.num)}) : Ø ext ${b.de} &lt; Ø int ${b.di} mm (${fN(b.kg)} kg)`));an.lowBob.slice(0,3).forEach(b=>lines.push(`• <b>CODE ${b.c}</b> (${E(b.nf)}) : fin de bobine ${fN(b.kg)} kg (${b.m||0} m)`));if(lowP.length)lines.push(`• <b>Pièces PDR basses (${lowP.length}) :</b> ${lowP.slice(0,4).map(p=>E(p.n)).join(', ')}`);if(lowC.length)lines.push(`• <b>Consommables bas (${lowC.length}) :</b> ${lowC.slice(0,4).map(c=>E(c.n)).join(', ')}`);return lines.length?`<div class='c rd'><div class='fl'><div class='fr'><div class='ib sm rd'>${ic('alert',15)}</div><b style='font-size:11px;color:var(--rd)'>Alertes Magasin</b></div><span class='bg b-rd'>${an.total} alerte(s)</span></div><div class='ks' style='margin-top:5px'>${lines.join('<br>')}</div></div>`:`<div class='c gn ks'>${ic('check',13)} Aucune anomalie critique détectée en magasin.</div>`;})()
   +syncStrip()+nuanceCard(bk,k3,k4)+(preview?'':extraRoleSecs()+myPermsBox())+logCard('Activité Magasin',mLogs.length?mLogs:S.log.slice(0,4));
 }
 
@@ -2629,7 +2894,7 @@ function accCQ(preview){
     <div class='qa' onclick="openCqPlanM('QCP')"><div class='ib sm vi'>${ic('shield',15)}</div>QCP / END</div>
     <div class='qa' onclick="S.tab='rap';S.ps='mac';RND()"><div class='ib sm sv'>${ic('clip',15)}</div>Rapports</div>
   </div>`
-  +`<div class='c rd'><div class='fl'><div class='fr'><div class='ib sm rd'>${ic('alert',15)}</div><b style='font-size:11px;color:var(--rd)'>Anomalie dimensionnelle MP</b></div><span class='bg b-rd'>CODE 19</span></div><div class='ks' style='margin-top:4px'>Bobine <b>02007S014943</b> (304 1.5×1000) : Ø extérieur déclaré <b>166 mm</b> &lt; Ø intérieur 508 mm (à vérifier).</div></div>`
+  +(()=>{const da=detectStockAnomalies().dimAnoms;return da.length?`<div class='c rd'><div class='fl'><div class='fr'><div class='ib sm rd'>${ic('alert',15)}</div><b style='font-size:11px;color:var(--rd)'>Anomalies dimensionnelles MP</b></div><span class='bg b-rd'>${da.length} détectée(s)</span></div><div class='ks' style='margin-top:4px'>${da.map(b=>`• <b>CODE ${b.c}</b> (${E(b.num)} • ${E(b.nf)}) : Ø ext <b>${b.de} mm</b> &lt; Ø int ${b.di} mm (${fN(b.kg)} kg)`).join('<br>')}</div></div>`:`<div class='c gn ks'>${ic('check',13)} Aucune anomalie dimensionnelle MP détectée.</div>`;})()
   +`<div class='c'><div class='st'><span class='st-l'>${ic('clip',14)} Dernières Non-Conformités Atelier</span><button class='hb' onclick="S.tab='rap';S.ps='mac';RND()">Voir tout</button></div>${ncReps.map(r=>`<div class='li-row'><div class='ib sm rd'>${ic('alert',13)}</div><div class='ks' style='flex:1'><div class='fl'><b style='color:var(--tx)'>${E(r.des)} (${r.m})</b><span class='bg b-rd'>${E(r.nc)}</span></div>${r.d1} • ${E(r.op)} • Déchets: ${E(r.dec)}</div></div>`).join('')}</div>`
   +(preview?'':extraRoleSecs()+myPermsBox())
   +logCard('Journal Qualité',qLogs.length?qLogs:S.log.slice(0,4));
@@ -2679,35 +2944,12 @@ function accCustom(){
 }
 
 function accAdm(){
-  const sw=`<div class='tabs' style='grid-template-columns:repeat(4,1fr)'>${[['dir','Direction','crown'],['mag','Magasin','box'],['cq','Qualité','shield'],['op','Atelier','factory']].map(([k,l,i])=>`<button class='tb ${S.admV==k?'on':''}' onclick="if(S.admV!='${k}'){pushHist();$('mn').scrollTop=0;S.admV='${k}';sv();RND()}">${ic(i,12)} ${l}</button>`).join('')}</div>`;
+  if(!S.u||S.u.r!=='adm')return accCustom();
+  const sw=`<div class='tabs' style='grid-template-columns:repeat(4,1fr)'>${[['dir','Global','crown'],['mag','Magasin','box'],['cq','Qualité','shield'],['op','Atelier','factory']].map(([k,l,i])=>`<button class='tb ${S.admV==k?'on':''}' onclick="if(S.admV!='${k}'){pushHist();$('mn').scrollTop=0;S.admV='${k}';sv();RND()}">${ic(i,12)} ${l}</button>`).join('')}</div>`;
   if(S.admV=='mag')return sw+accMag(true);
   if(S.admV=='cq')return sw+accCQ(true);
   if(S.admV=='op')return sw+accOp(true);
-  const bk=S.bob.reduce((a,x)=>a+x.kg,0),tq=S.tub.reduce((a,x)=>a+x.q,0),rup=S.tub.filter(x=>!x.q).length,k3=S.bob.filter(x=>x.nu=='304').reduce((a,x)=>a+x.kg,0),k4=bk-k3;
-  const pCQ=S.val.filter(v=>v.st=='ATT_CQ').length,pMag=S.val.filter(v=>v.st=='ATT_MAG'||v.st=='OK_CQ').length,mOn=S.mac.filter(x=>x.st=='Marche').length,ops=S.usr.filter(x=>x.r=='op').length;
-  const team=S.usr.filter(u=>u.r!='adm');
-  return sw+processusBanner('CHAIN')+heroBox('adm','Bonjour, '+E(S.u.n.split(' ')[0]),`Direction • <b>${ALL_P.length}/${ALL_P.length}</b> droits • ${S.usr.length} comptes • ${mOn}/${S.mac.length} lignes`,
-    `<div class='g3'><button class='btn vi sm' onclick='openReportsHub()'>${ic('dl',13)} Rapports</button><button class='btn ol sm' onclick="S.tab='rap';S.ps='usr';RND()">${ic('key',13)} Droits</button><button class='btn ol sm' onclick='openCloud()'>${ic('cloud',13)} Cloud</button></div>`)
-  +execKpiDashboardHtml()
-  +`<div class='u-sec vi'>
-    <div class='st' style='margin-bottom:2px'><span class='st-l'>${ic('sliders',13)} Distribution des Permissions (${team.length} comptes)</span><button class='hb' onclick='addUsrM()'>${ic('userP',12)} +</button></div>
-    <div style='display:flex;flex-direction:column;gap:6px'>
-      ${team.map(u=>{const rm2=roleMeta(u.r),up=getPerms(u),cust=hasCustom(u),on=isOnline(u);return`<div class='dm' onclick="editPermsM('${u.p}')"><div class='fr' style='min-width:0;flex:1'><div class='ib sm ${rm2.cl}'>${ic(rm2.ic,14)}</div><div style='min-width:0'><b style='font-size:11px'>${E(u.n)} <i class='dot ${on?'d-ok':'d-lo'}' style='display:inline-block'></i></b><div class='ks'>${E(u.l)} • ${on?`<b style='color:var(--gn)'>En ligne</b>`:'Hors ligne'}</div></div></div><div class='fr'><span class='bg ${cust?'b-rd':'b-'+rm2.cl}'>${up.length}/${ALL_P.length}${cust?' *':''}</span><span class='btn ol sm' style='min-height:26px;padding:3px 8px'>${ic('key',11)} Droits</span></div></div>`}).join('')}
-    </div>
-  </div>`
-  +`<div class='u-sec bl'>
-    <div class='fl'><div class='fr'><div class='ib bl'>${ic('box',18)}</div><div><b style='font-size:11.8px'>Espace Magasinier — Stocks & MP</b><div class='ks'>${fN(bk/1e3,1)} t bobines • ${fN(tq)} tubes • ${pMag} attente(s) • ${rup} rupt.</div></div></div><button class='btn bl sm' onclick="$('mn').scrollTop=0;S.admV='mag';sv();RND()">Ouvrir</button></div>
-    ${whCards()}
-  </div>`
-  +`<div class='u-sec rd'>
-    <div class='fl'><div class='fr'><div class='ib rd'>${ic('shield',18)}</div><div><b style='font-size:11.8px'>Espace Contrôleur Qualité (CQ)</b><div class='ks'>${pCQ} lot(s) à certifier • ${S.tnc.length} tôles NC • Anomalie #19</div></div></div><button class='btn rd sm' onclick="$('mn').scrollTop=0;S.admV='cq';sv();RND()">Ouvrir</button></div>
-    <div class='g2'><div class='kp' onclick="go('val')"><div class='fl'><span class='ks'>À certifier CQ</span><div class='ib sm rd'>${ic('shield',13)}</div></div><div class='kv' style='color:var(--rd)'>${pCQ}</div></div><div class='kp' onclick="go('stk','tnc','ALL')"><div class='fl'><span class='ks'>Tôles NC</span><div class='ib sm rd'>${ic('layers',13)}</div></div><div class='kv'>${S.tnc.length}</div></div></div>
-  </div>`
-  +`<div class='u-sec gn'>
-    <div class='fl'><div class='fr'><div class='ib gn'>${ic('factory',18)}</div><div><b style='font-size:11.8px'>Espace Opérateurs & Atelier</b><div class='ks'>${mOn}/${S.mac.length} lignes actives • ${ops} opérateurs • ${S.rep.length} rapports</div></div></div><button class='btn gn sm' onclick="$('mn').scrollTop=0;S.admV='op';sv();RND()">Ouvrir</button></div>
-    <div class='g2'><div class='kp' onclick="S.tab='rap';S.ps='cmd';RND()"><div class='fl'><span class='ks'>Commandes BL</span><div class='ib sm gn'>${ic('truck',13)}</div></div><div class='kv' style='color:var(--gn)'>${S.cmd.length}</div></div><div class='kp' onclick='openClientsM()'><div class='fl'><span class='ks'>Clients & Offres</span><div class='ib sm bl'>${ic('users',13)}</div></div><div class='kv'>${(S.clients||[]).length}</div></div></div>
-  </div>`
-  +syncStrip()+nuanceCard(bk,k3,k4)+catCard()+logCard('Audit global récent',S.log.slice(0,5));
+  return sw+accGlobalDash();
 }
 function RND(fid){
   document.body.classList.toggle('lt',S.th=='light');
