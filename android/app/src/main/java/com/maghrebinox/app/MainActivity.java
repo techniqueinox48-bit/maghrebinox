@@ -29,9 +29,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.util.Base64;
 import android.widget.EditText;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
@@ -324,6 +326,93 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getWhatsAppStatus() {
+            try {
+                PackageManager pm = getPackageManager();
+                boolean hasW4b = pm.getLaunchIntentForPackage("com.whatsapp.w4b") != null;
+                boolean hasWa = pm.getLaunchIntentForPackage("com.whatsapp") != null;
+                if (hasW4b && hasWa) return "both";
+                if (hasW4b) return "w4b";
+                if (hasWa) return "wa";
+            } catch (Exception ignored) {}
+            return "none";
+        }
+
+        @JavascriptInterface
+        public void openWhatsAppChat(final String phone, final String text, final String appPref) {
+            runOnUiThread(() -> {
+                try {
+                    String digits = phone != null ? phone.replaceAll("[^0-9]", "") : "";
+                    String url = "https://api.whatsapp.com/send?" + (!digits.isEmpty() ? ("phone=" + digits + "&") : "")
+                            + "text=" + Uri.encode(text != null ? text : "");
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    PackageManager pm = getPackageManager();
+                    String pkg = resolveWhatsAppPackage(pm, appPref);
+                    if (pkg != null) i.setPackage(pkg);
+                    startActivity(i);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Impossible d'ouvrir WhatsApp", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        @SuppressLint("SetJavaScriptEnabled")
+        public void renderPdfBase64(final String htmlContent, final String fileName) {
+            runOnUiThread(() -> {
+                try {
+                    final int pageW = 794;
+                    final int pageH = 1123;
+                    final WebView pdfView = new WebView(MainActivity.this);
+                    pendingPdfView = pdfView;
+                    pdfView.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+                    pdfView.setBackgroundColor(Color.WHITE);
+                    WebSettings ps = pdfView.getSettings();
+                    ps.setJavaScriptEnabled(true);
+                    ps.setAllowFileAccess(true);
+                    ps.setUseWideViewPort(false);
+                    ps.setLoadWithOverviewMode(false);
+                    ps.setDefaultTextEncodingName("UTF-8");
+
+                    int wSpec = View.MeasureSpec.makeMeasureSpec(pageW, View.MeasureSpec.EXACTLY);
+                    int hSpec = View.MeasureSpec.makeMeasureSpec(pageH, View.MeasureSpec.EXACTLY);
+                    pdfView.measure(wSpec, hSpec);
+                    pdfView.layout(0, 0, pageW, pageH);
+
+                    pdfView.setWebViewClient(new WebViewClient() {
+                        private boolean exported = false;
+                        @Override
+                        public void onPageFinished(WebView view, String url) {
+                            if (exported) return;
+                            exported = true;
+                            view.postDelayed(() -> view.evaluateJavascript(
+                                "(function(){return Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);})()",
+                                val -> {
+                                    int contentH = pageH;
+                                    try {
+                                        if (val != null) {
+                                            float parsed = Float.parseFloat(val.replace("\"", "").trim());
+                                            if (parsed > 200) contentH = (int) Math.ceil(parsed) + 24;
+                                        }
+                                    } catch (Exception ignored) {}
+                                    int totalH = Math.max(pageH, contentH);
+                                    int msW = View.MeasureSpec.makeMeasureSpec(pageW, View.MeasureSpec.EXACTLY);
+                                    int msH = View.MeasureSpec.makeMeasureSpec(totalH, View.MeasureSpec.EXACTLY);
+                                    view.measure(msW, msH);
+                                    view.layout(0, 0, pageW, totalH);
+                                    view.postDelayed(() -> exportPdfToBase64Callback(view, pageW, pageH, totalH), 200);
+                                }
+                            ), 350);
+                        }
+                    });
+                    pdfView.loadDataWithBaseURL("file:///android_asset/", htmlContent, "text/html", "UTF-8", null);
+                } catch (Exception e) {
+                    deliverPdfBase64(null, e.getMessage());
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void saveAndShareFile(final String content, final String fileName, final String mimeType) {
             runOnUiThread(() -> {
                 try {
@@ -350,6 +439,70 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    private String resolveWhatsAppPackage(PackageManager pm, String pref) {
+        boolean hasW4b = pm.getLaunchIntentForPackage("com.whatsapp.w4b") != null;
+        boolean hasWa = pm.getLaunchIntentForPackage("com.whatsapp") != null;
+        if ("whatsapp_w4b".equals(pref) || "w4b".equals(pref)) {
+            if (hasW4b) return "com.whatsapp.w4b";
+            if (hasWa) return "com.whatsapp";
+            return null;
+        }
+        if ("whatsapp_wa".equals(pref) || "wa".equals(pref)) {
+            if (hasWa) return "com.whatsapp";
+            if (hasW4b) return "com.whatsapp.w4b";
+            return null;
+        }
+        if (hasW4b) return "com.whatsapp.w4b";
+        if (hasWa) return "com.whatsapp";
+        return null;
+    }
+
+    private void exportPdfToBase64Callback(WebView view, int pageW, int pageH, int totalH) {
+        PdfDocument doc = new PdfDocument();
+        try {
+            int pageCount = Math.max(1, (int) Math.ceil((double) totalH / (double) pageH));
+            float scale = 595f / (float) pageW;
+            for (int p = 0; p < pageCount; p++) {
+                PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(595, 842, p + 1).create();
+                PdfDocument.Page page = doc.startPage(info);
+                Canvas canvas = page.getCanvas();
+                canvas.drawColor(Color.WHITE);
+                canvas.save();
+                canvas.scale(scale, scale);
+                canvas.translate(0, -p * pageH);
+                view.draw(canvas);
+                canvas.restore();
+                doc.finishPage(page);
+            }
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            doc.writeTo(baos);
+            doc.close();
+            doc = null;
+            pendingPdfView = null;
+            String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+            deliverPdfBase64(b64, null);
+        } catch (Exception e) {
+            deliverPdfBase64(null, e.getMessage());
+        } finally {
+            if (doc != null) {
+                try { doc.close(); } catch (Exception ignored) {}
+            }
+            pendingPdfView = null;
+        }
+    }
+
+    private void deliverPdfBase64(final String b64, final String err) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            if (b64 != null) {
+                webView.evaluateJavascript("(function(){if(window._onAndroidPdfReady)window._onAndroidPdfReady('" + b64 + "',null);})()", null);
+            } else {
+                String safeErr = (err != null ? err : "PDF error").replace("'", "\\'").replace("\n", " ");
+                webView.evaluateJavascript("(function(){if(window._onAndroidPdfReady)window._onAndroidPdfReady(null,'" + safeErr + "');})()", null);
+            }
+        });
     }
 
     private void exportAndSharePdf(WebView view, int pageW, int pageH, int totalH, String fileName, String mode, String target, String subject, String bodyText) {
@@ -407,16 +560,14 @@ public class MainActivity extends Activity {
         if (bodyText != null && !bodyText.isEmpty()) base.putExtra(Intent.EXTRA_TEXT, bodyText);
 
         PackageManager pm = getPackageManager();
-        if ("whatsapp".equals(mode)) {
+        if (mode != null && mode.startsWith("whatsapp")) {
             if (bodyText != null && !bodyText.trim().isEmpty()) {
                 try {
                     ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Message Maghreb Inox", bodyText));
                 } catch (Exception ignored) {}
             }
-            String waPkg = null;
-            if (pm.getLaunchIntentForPackage("com.whatsapp") != null) waPkg = "com.whatsapp";
-            else if (pm.getLaunchIntentForPackage("com.whatsapp.w4b") != null) waPkg = "com.whatsapp.w4b";
+            String waPkg = resolveWhatsAppPackage(pm, mode);
             if (waPkg != null) {
                 base.setPackage(waPkg);
                 grantUriPermission(waPkg, pdfUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);

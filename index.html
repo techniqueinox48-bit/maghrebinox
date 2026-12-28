@@ -1316,9 +1316,10 @@ function openDocStudio(cfg){
       <div class='sig-grid'>${sigCards}</div>
     </div>
     <div class='doc-stage'><div class='doc-paper'>${docHtml}</div></div>
-    <div class='g2 no-print'>
-      <button type='button' class='btn bl bk' onclick='execPrintDoc()'>${ic('print',14)} Imprimer / PDF</button>
-      <button type='button' class='btn gn bk' onclick="execShareDocPdf('share')">${ic('ext',14)} Partager PDF</button>
+    <div class='g3 no-print'>
+      <button type='button' class='btn bl sm' onclick='execPrintDoc()'>${ic('print',13)} Imprimer</button>
+      <button type='button' class='btn gn sm' onclick='execShareDocWhatsApp()'>${ic('msg',13)} WhatsApp PDF</button>
+      <button type='button' class='btn ol sm' onclick="execShareDocPdf('share')">${ic('ext',13)} Partager</button>
     </div>${pfBtns}`
   );
 }
@@ -1459,6 +1460,15 @@ function execPrintDoc(){
   else window.print();
 }
 
+function execShareDocWhatsApp(){
+  if(!_curDocCfg)return;
+  if(_curDocCfg.isProforma){openProformaShareM('whatsapp');return;}
+  const full=buildOfficialStandaloneHtml(_curDocCfg);
+  const fname=(_curDocCfg.fileName||((_curDocCfg.jobName||'Document_MaghrebInox')+'.pdf')).replace(/[^a-zA-Z0-9._-]+/g,'_');
+  const subj=`${_curDocCfg.title||'Document'} — SARL MAGHREB INOX`;
+  const caption=`Bonjour,\nVeuillez trouver ci-joint le document officiel *${_curDocCfg.title||''}* (${_curDocCfg.ref||''}) établi par *SARL MAGHREB INOX* (Relizane).`;
+  dispatchWhatsAppPdf({pdfHtml:full,fileName:fname,phoneRaw:'',subject:subj,caption,meta:{num:_curDocCfg.ref||fname,client:'Destinataire WA'}});
+}
 function execShareDocPdf(mode='share',target='',subject='',bodyText=''){
   if(!_curDocCfg)return;
   const full=buildOfficialStandaloneHtml(_curDocCfg);
@@ -2257,7 +2267,7 @@ function accGlobalDash(){
     +`<div class='c'><div class='st'><span class='st-l'>${ic('shield',14)} État des services</span></div>${g.services.map(sv=>`<div class='li-row' style='align-items:center'><div style='flex:1;min-width:0'><b style='font-size:11.2px'>${sv.name}</b><div class='ks'>${sv.det}</div></div><span class='bg ${sv.cl}'>${sv.st}</span></div>`).join('')}</div>`
     +processusBanner('CHAIN')
     +(can('usr')?`<div class='u-sec vi'><div class='st' style='margin-bottom:2px'><span class='st-l'>${ic('sliders',13)} Distribution des Permissions (${team.length} comptes)</span><button class='hb' onclick='addUsrM()'>${ic('userP',12)} +</button></div><div style='display:flex;flex-direction:column;gap:6px'>${team.map(u=>{const rm2=roleMeta(u.r),up=getPerms(u),cust=hasCustom(u),on=isOnline(u);return`<div class='dm' onclick="editPermsM('${u.p}')"><div class='fr' style='min-width:0;flex:1'><div class='ib sm ${rm2.cl}'>${ic(rm2.ic,14)}</div><div style='min-width:0'><b style='font-size:11px'>${E(u.n)} <i class='dot ${on?'d-ok':'d-lo'}' style='display:inline-block'></i></b><div class='ks'>${E(u.l)} • ${on?`<b style='color:var(--gn)'>En ligne</b>`:'Hors ligne'}</div></div></div><div class='fr'><span class='bg ${cust?'b-rd':'b-'+rm2.cl}'>${up.length}/${ALL_P.length}${cust?' *':''}</span><span class='btn ol sm' style='min-height:26px;padding:3px 8px'>${ic('key',11)} Droits</span></div></div>`}).join('')}</div></div>`:'')
-    +`<div class='g4'><button class='hb' onclick='openAchatsM()'>${ic('tag',11)} Achats (${(S.ach||[]).length})</button><button class='hb' onclick='openClientsM()'>${ic('users',11)} Clients (${(S.clients||[]).length})</button><button class='hb' onclick='openMvtM()'>${ic('sync',11)} Mvts (${(S.mvt||[]).length})</button>${can('exp')?`<button class='hb' onclick='exportFullExcel()'>${ic('dl',11)} Excel</button>`:`<button class='hb' onclick='printExecReportPdf()'>${ic('print',11)} PDF</button>`}</div>`
+    +`<div class='g4'><button class='hb' onclick='openAchatsM()'>${ic('tag',11)} Achats (${(S.ach||[]).length})</button><button class='hb' onclick='openClientsM()'>${ic('users',11)} Clients (${(S.clients||[]).length})</button><button class='hb' style='border-color:var(--gn);color:var(--gn)' onclick="openWaConfigM('cfg')">${ic('msg',11)} WhatsApp</button>${can('exp')?`<button class='hb' onclick='exportFullExcel()'>${ic('dl',11)} Excel</button>`:`<button class='hb' onclick='printExecReportPdf()'>${ic('print',11)} PDF</button>`}</div>`
     +catCard()+syncStrip()+logCard('Audit global récent',S.log.slice(0,5))+`<div class='mi-foot'><b>SARL MAGHREB INOX</b> • Steel Transformation<br>Zone Industrielle Sidi Khettab, 48000 Relizane • maghrebinox.dz</div>`;
 }
 function processusBanner(pk){
@@ -2324,7 +2334,7 @@ function openOffresM(){
   if(!Array.isArray(S.offres))S.offres=[];
   const stC={ENVOYEE:'b-bl',COMMANDE:'b-vi',LIVRE:'b-gn',CLASSEE:'b-sv'};
   om(`${ic('truck',16)} FP04 — Offres, Commandes & Ventes`,
-    `<div class='fl ks'><span><b>${S.offres.length}</b> offre(s) enregistrée(s)</span><div class='fr'>${can('pro')?`<button class='btn gn sm' onclick='openProformaM()'>${ic('plus',12)} Proforma</button>`:''}<button class='hb' onclick="printDailyStockReport('PF')">${ic('print',11)} Stock PF</button></div></div>`
+    `<div class='fl ks'><span><b>${S.offres.length}</b> offre(s)</span><div class='fr'><button class='hb' style='border-color:var(--gn);color:var(--gn)' onclick="openWaConfigM('cfg')">${ic('msg',11)} ${E(waStatusSummary().short)}</button>${can('pro')?`<button class='btn gn sm' onclick='openProformaM()'>${ic('plus',12)} Proforma</button>`:''}<button class='hb' onclick="printDailyStockReport('PF')">${ic('print',11)} PF</button></div></div>`
     +(!S.offres.length?`<div class='c bl ks'>Aucune offre FP04 enregistrée. Créez une <b>Facture Proforma</b> dans <b>Poids</b> puis cliquez sur <b>Enreg. Offre FP04</b> pour lancer le circuit Commercial → Logistique → Production.</div>`:'')
     +S.offres.map(o=>`<div class='c ${o.st=='LIVRE'?'gn':'bl'}' style='padding:9px'><div class='fl'><b style='font-size:11.3px'>${o.id} • ${E(o.client)}</b><span class='bg ${stC[o.st]||'b-sv'}'>${o.st}${o.mode?' ('+o.mode+')':''}</span></div><div class='ks' style='margin-top:3px'>${E(o.des)}</div><div class='ks'>Proforma ${E(o.num)} • <b>${fN(o.ttc,2)} ${E(o.cur)}</b> • ${o.dt}</div><div class='fr' style='margin-top:6px;flex-wrap:wrap'><button class='hb' onclick="openOffreAsProforma('${o.id}','pdf')">${ic('print',11)} PDF / Signer</button><button class='hb' style='border-color:var(--gn);color:var(--gn)' onclick="openOffreAsProforma('${o.id}','whatsapp')">${ic('msg',11)} WhatsApp PDF</button><button class='hb' style='border-color:var(--bl);color:var(--bl)' onclick="openOffreAsProforma('${o.id}','email')">${ic('up',11)} Email PDF</button></div>${o.st=='ENVOYEE'&&(can('cmd')||can('pro'))?`<div class='g2' style='margin-top:6px'><button class='btn gn sm' onclick="convertOffre('${o.id}','STOCK')">${ic('box',12)} Vente sur Stock (BL)</button><button class='btn vi sm' onclick="convertOffre('${o.id}','PROD')">${ic('clip',12)} Lancer OF (Prod.)</button></div>`:''}${o.st=='COMMANDE'&&(can('cmd')||can('pf_val'))?`<button class='btn bl sm bk' style='margin-top:6px' onclick="markOffreLiv('${o.id}')">${ic('ok',12)} Confirmer Livraison (BL)</button>`:''}</div>`).join(''));
 }
@@ -2485,7 +2495,7 @@ function openProformaM(keepItems){if(S.u&&!can('pro'))return deny('pro');
   const clOpts=S.clients.map((c,i)=>`<option value='${i}'>${E(c.nom)}${c.nif?` (NIF:${E(c.nif)})`:''}</option>`).join('');
   om(`${ic('clip',16)} Facture Proforma — SARL Maghreb Inox`,
     `<div class='c vi' style='padding:9px'>
-       <div class='st' style='margin-bottom:5px'><span class='st-l'>${ic('users',13)} Informations Client & Facture</span>${S.clients.length?`<select id='pfClSel' style='width:auto;padding:4px 8px;font-size:10px' onchange='loadPfClient(this.value)'><option value=''>— Clients enregistrés —</option>${clOpts}</select>`:''}</div>
+       <div class='st' style='margin-bottom:5px'><span class='st-l'>${ic('users',13)} Informations Client & Facture</span><div class='fr'><button type='button' class='hb' style='border-color:var(--gn);color:var(--gn)' onclick="openWaConfigM('cfg')">${ic('msg',11)} ${E(waStatusSummary().short)}</button>${S.clients.length?`<select id='pfClSel' style='width:auto;padding:4px 8px;font-size:10px' onchange='loadPfClient(this.value)'><option value=''>— Clients —</option>${clOpts}</select>`:''}</div></div>
        <div class='g2'>
          <div class='f'><label>N° Proforma</label><input id='pfNum' value='${E(p.num)}' oninput='syncPfMeta()'></div>
          <div class='f'><label>Date</label><input id='pfDt' type='date' value='${E(p.dt)}' oninput='syncPfMeta()'></div>
@@ -2870,50 +2880,378 @@ async function renderProformaWebPdfFile(){
   const blob=jpegDataUrlToPdfBlob(cv.toDataURL('image/jpeg',0.92),W,H);
   return new File([blob],pfPdfName(),{type:'application/pdf'});
 }
-function openProformaShareM(channel='whatsapp',lang='fr'){
+// ===== WHATSAPP BUSINESS INTEGRATION (DIRECT APP + META CLOUD API + WEBHOOK BRIDGE) =====
+const WA_CFG_K='mi_wa_cfg_v1';
+function loadWaCfg(){
+  const def={mode:'app',appPref:'auto',senderPhone:'+213560811600',countryCode:'213',defLang:'fr',phoneId:'',token:'',apiVer:'v21.0',webhookUrl:'',webhookKey:'',webhookInstance:'',verifiedName:''};
+  try{return Object.assign(def,JSON.parse(localStorage.getItem(WA_CFG_K)||'{}'));}catch(e){return def;}
+}
+let WA=loadWaCfg();
+function saveWaCfg(){try{localStorage.setItem(WA_CFG_K,JSON.stringify(WA));}catch(e){}}
+function waNormPhone(raw){
+  let d=String(raw||'').replace(/[^0-9+]/g,'').trim();
+  if(!d)return'';
+  if(d.startsWith('+'))d=d.slice(1);
+  if(d.startsWith('00'))d=d.slice(2);
+  const cc=String(WA.countryCode||'213').replace(/[^0-9]/g,'')||'213';
+  if(d.startsWith('0')&&d.length>=9&&d.length<=10)d=cc+d.slice(1);
+  return d;
+}
+function waAndroidAppStatus(){
+  try{
+    if(window.AndroidBridge&&typeof window.AndroidBridge.getWhatsAppStatus==='function')return String(window.AndroidBridge.getWhatsAppStatus()||'none');
+  }catch(e){}
+  return'web';
+}
+function waStatusSummary(){
+  if(WA.mode==='cloud'){
+    const ok=!!(WA.phoneId&&WA.token);
+    return{ok,cl:ok?'b-gn':'b-rd',lbl:ok?'WhatsApp Cloud API Connecté':'Cloud API non configurée',short:ok?'WA Cloud':'WA Config'};
+  }
+  if(WA.mode==='webhook'){
+    const ok=!!WA.webhookUrl;
+    return{ok,cl:ok?'b-gn':'b-rd',lbl:ok?'Passerelle WhatsApp Active':'Passerelle non configurée',short:ok?'WA Bridge':'WA Config'};
+  }
+  const st=waAndroidAppStatus();
+  if(st==='both')return{ok:true,cl:'b-gn',lbl:'WhatsApp Business & WhatsApp détectés',short:'WA Direct'};
+  if(st==='w4b')return{ok:true,cl:'b-gn',lbl:'WhatsApp Business connecté (Android)',short:'WA Business'};
+  if(st==='wa')return{ok:true,cl:'b-gn',lbl:'WhatsApp connecté (Android)',short:'WA Direct'};
+  if(st==='none')return{ok:false,cl:'b-rd',lbl:'Installez WhatsApp ou activez Cloud API',short:'WA Absent'};
+  return{ok:true,cl:'b-gn',lbl:'WhatsApp Direct (Web / Mobile)',short:'WA Direct'};
+}
+function logWaSend(entry){
+  if(!Array.isArray(S.waLog))S.waLog=[];
+  const now=new Date();
+  S.waLog.unshift(Object.assign({
+    id:'WA-'+Date.now().toString(36).toUpperCase().slice(-6),
+    dt:now.toISOString().slice(0,10),
+    tm:now.toTimeString().slice(0,5),
+    by:S.u?.n||'Commercial'
+  },entry));
+  if(S.waLog.length>120)S.waLog.length=120;
+  lg(`${S.u?.n||'Comm.'}: Envoi WhatsApp PDF (${entry.num||entry.fileName}) → ${entry.client||entry.tel} [${entry.mode}]`);
+  sv(['waLog','log']);
+}
+function androidRenderPdfBase64(htmlStr,fileName){
+  return new Promise((resolve,reject)=>{
+    if(!(window.AndroidBridge&&typeof window.AndroidBridge.renderPdfBase64==='function'))return reject(new Error('Android PDF bridge indisponible'));
+    const tmr=setTimeout(()=>{window._onAndroidPdfReady=null;reject(new Error('Délai génération PDF dépassé'));},18000);
+    window._onAndroidPdfReady=(b64,err)=>{
+      clearTimeout(tmr);window._onAndroidPdfReady=null;
+      if(err||!b64)reject(new Error(err||'Erreur génération PDF'));
+      else resolve(b64);
+    };
+    window.AndroidBridge.renderPdfBase64(htmlStr,fileName);
+  });
+}
+function base64ToPdfBlob(b64){
+  const bin=atob(b64),u8=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  return new Blob([u8],{type:'application/pdf'});
+}
+async function blobToBase64(blob){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=()=>res(String(r.result||'').split(',')[1]||'');
+    r.onerror=()=>rej(new Error('Lecture PDF échouée'));
+    r.readAsDataURL(blob);
+  });
+}
+async function sendPdfViaWhatsAppCloud(pdfBlob,fileName,phoneDigits,caption){
+  if(!WA.phoneId||!WA.token)throw new Error('Configurez Phone Number ID et Access Token dans Lier WhatsApp');
+  if(!phoneDigits)throw new Error('Numéro WhatsApp du client requis pour l\'envoi direct Cloud API');
+  const ver=WA.apiVer||'v21.0';
+  const fd=new FormData();
+  fd.append('messaging_product','whatsapp');
+  fd.append('type','application/pdf');
+  fd.append('file',pdfBlob,fileName);
+  const upRes=await fetch(`https://graph.facebook.com/${ver}/${encodeURIComponent(WA.phoneId)}/media`,{
+    method:'POST',headers:{'Authorization':'Bearer '+WA.token},body:fd
+  });
+  const upJson=await upRes.json().catch(()=>({}));
+  if(!upRes.ok||!upJson.id)throw new Error(upJson?.error?.message||`Erreur upload PDF (${upRes.status})`);
+  const msgRes=await fetch(`https://graph.facebook.com/${ver}/${encodeURIComponent(WA.phoneId)}/messages`,{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+WA.token,'Content-Type':'application/json'},
+    body:JSON.stringify({
+      messaging_product:'whatsapp',
+      recipient_type:'individual',
+      to:phoneDigits,
+      type:'document',
+      document:{id:upJson.id,filename:fileName,caption:caption.slice(0,1020)}
+    })
+  });
+  const msgJson=await msgRes.json().catch(()=>({}));
+  if(!msgRes.ok||!msgJson.messages)throw new Error(msgJson?.error?.message||`Erreur envoi WhatsApp (${msgRes.status})`);
+  return msgJson.messages[0]?.id||'OK';
+}
+async function sendPdfViaWhatsAppWebhook(pdfBase64,fileName,phoneDigits,caption,meta={}){
+  if(!WA.webhookUrl)throw new Error('Configurez l\'URL Passerelle dans Lier WhatsApp');
+  if(!phoneDigits)throw new Error('Numéro WhatsApp du client requis');
+  const headers={'Content-Type':'application/json'};
+  if(WA.webhookKey){headers['Authorization']='Bearer '+WA.webhookKey;headers['apikey']=WA.webhookKey;}
+  const res=await fetch(WA.webhookUrl,{
+    method:'POST',headers,
+    body:JSON.stringify({
+      phone:phoneDigits,number:phoneDigits,filename:fileName,fileName,
+      mimeType:'application/pdf',mediatype:'document',media:pdfBase64,pdfBase64,
+      caption,message:caption,instance:WA.webhookInstance||'',sender:WA.senderPhone||'',
+      proformaNum:meta.num||'',clientName:meta.client||'',totalTtc:meta.ttc||0,currency:meta.cur||'DA'
+    })
+  });
+  if(!res.ok){const tx=await res.text().catch(()=>'');throw new Error(`Passerelle HTTP ${res.status}: ${tx.slice(0,100)}`);}
+  const j=await res.json().catch(()=>({}));
+  return j.id||j.messageId||j.key?.id||'OK';
+}
+async function dispatchWhatsAppPdf({pdfHtml,fileName,phoneRaw,subject,caption,meta={},webPdfFn=null}){
+  const digits=waNormPhone(phoneRaw);
+  const waAppMode=WA.appPref==='w4b'?'whatsapp_w4b':WA.appPref==='wa'?'whatsapp_wa':'whatsapp';
+  if(WA.mode==='cloud'||WA.mode==='webhook'){
+    try{
+      if(!digits)return tt('Veuillez saisir le numéro WhatsApp du client','er');
+      tt(WA.mode==='cloud'?'Upload PDF et envoi direct WhatsApp Cloud API...':'Envoi PDF via Passerelle WhatsApp...','bl');
+      let pdfBlob=null,pdfB64='';
+      if(window.AndroidBridge&&typeof window.AndroidBridge.renderPdfBase64==='function'){
+        pdfB64=await androidRenderPdfBase64(pdfHtml,fileName);
+        pdfBlob=base64ToPdfBlob(pdfB64);
+      }else if(webPdfFn){
+        const f=await webPdfFn();
+        pdfBlob=f;pdfB64=await blobToBase64(f);
+      }else{
+        throw new Error('Utilisez l\'application Android pour l\'envoi API de ce document');
+      }
+      const msgId=WA.mode==='cloud'
+        ?await sendPdfViaWhatsAppCloud(pdfBlob,fileName,digits,caption)
+        :await sendPdfViaWhatsAppWebhook(pdfB64,fileName,digits,caption,meta);
+      logWaSend({num:meta.num||fileName,fileName,client:meta.client||'Client',tel:'+'+digits,ttc:meta.ttc||0,cur:meta.cur||'DA',mode:WA.mode==='cloud'?'Cloud API':'Passerelle',status:'Envoyé',msgId});
+      tt('✓ Facture PDF envoyée directement sur WhatsApp !','gn');
+      return true;
+    }catch(err){
+      tt('Échec API WhatsApp : '+(err.message||err)+' — Bascule sur WhatsApp App...','er');
+    }
+  }
+  if(window.AndroidBridge&&typeof window.AndroidBridge.sharePdf==='function'){
+    window.AndroidBridge.sharePdf(pdfHtml,fileName,waAppMode,digits,subject,caption);
+    logWaSend({num:meta.num||fileName,fileName,client:meta.client||'Client',tel:digits?('+'+digits):'Sélection WA',ttc:meta.ttc||0,cur:meta.cur||'DA',mode:WA.appPref==='w4b'?'WA Business':'WhatsApp App',status:'Ouvert WA',msgId:''});
+    tt('Génération du PDF et ouverture WhatsApp avec le message client...','gn');
+    return true;
+  }
+  if(webPdfFn){
+    try{
+      const pdfFile=await webPdfFn();
+      if(navigator.canShare&&navigator.canShare({files:[pdfFile]})){
+        await navigator.share({files:[pdfFile],title:subject,text:caption});
+        logWaSend({num:meta.num||fileName,fileName,client:meta.client||'Client',tel:digits?('+'+digits):'Partage',ttc:meta.ttc||0,cur:meta.cur||'DA',mode:'Web Share PDF',status:'Partagé',msgId:''});
+        tt('Facture Proforma PDF et message partagés !','gn');
+        return true;
+      }
+      const u=URL.createObjectURL(pdfFile),a=document.createElement('a');a.href=u;a.download=pdfFile.name;a.click();
+      setTimeout(()=>URL.revokeObjectURL(u),4000);
+    }catch(e){}
+  }
+  window.open(`https://wa.me/${digits}?text=${encodeURIComponent(caption)}`,'_blank');
+  logWaSend({num:meta.num||fileName,fileName,client:meta.client||'Client',tel:digits?('+'+digits):'WhatsApp Web',ttc:meta.ttc||0,cur:meta.cur||'DA',mode:'WhatsApp Web',status:'Ouvert WA',msgId:''});
+  tt('PDF téléchargé + WhatsApp ouvert avec le message explicatif !','gn');
+  return true;
+}
+function openWaConfigM(tab='cfg'){
+  const st=waStatusSummary(),logs=S.waLog||[];
+  const tabsHtml=`<div class='tabs' style='grid-template-columns:1fr 1fr'><button type='button' class='tb ${tab==='cfg'?'on':''}' onclick="openWaConfigM('cfg')">${ic('gear',12)} Connexion WhatsApp</button><button type='button' class='tb ${tab==='log'?'on':''}' onclick="openWaConfigM('log')">${ic('msg',12)} Historique (${logs.length})</button></div>`;
+  if(tab==='log'){
+    om(`${ic('msg',16)} WhatsApp Business — Historique des Envois`,
+      tabsHtml
+      +`<div class='c bl ks'>Suivi de toutes les Factures Proforma et documents PDF envoyés par WhatsApp aux clients.</div>`
+      +(logs.length?logs.map(x=>`<div class='c gn' style='padding:8px 10px'>
+        <div class='fl'><b style='font-size:11px'>${E(x.num||x.fileName)} • ${E(x.client)}</b><span class='bg b-gn'>${E(x.status||'Envoyé')}</span></div>
+        <div class='ks' style='margin-top:2px'>Tél : <b>${E(x.tel||'-')}</b> • Mode : <b>${E(x.mode)}</b>${x.ttc?` • <b>${fN(x.ttc,2)} ${E(x.cur||'DA')}</b>`:''}</div>
+        <div class='ks'>${E(x.dt)} ${E(x.tm)} • Par ${E(x.by)}${x.msgId?` • ID: ${E(String(x.msgId).slice(0,18))}`:''}</div>
+      </div>`).join(''):`<div class='c ks'>Aucun envoi WhatsApp enregistré pour le moment.</div>`)
+      +`<button type='button' class='btn bl bk' onclick="openWaConfigM('cfg')">${ic('gear',14)} Paramètres WhatsApp</button>`
+    );
+    return;
+  }
+  const m=WA.mode||'app';
+  om(`${ic('msg',16)} Lier WhatsApp à Maghreb Inox`,
+    tabsHtml
+    +`<div class='c ${st.ok?'gn':'rd'}' style='padding:9px'>
+      <div class='fl'>
+        <div class='fr'><div class='ib sm ${st.ok?'gn':'rd'}'>${ic('msg',15)}</div><div><b style='font-size:11.5px'>${E(st.lbl)}</b><div class='ks'>N° Société : <b>${E(WA.senderPhone||'+213560811600')}</b>${WA.verifiedName?' • '+E(WA.verifiedName):''}</div></div></div>
+        <span class='bg ${st.cl}'>${st.ok?'Lié':'À configurer'}</span>
+      </div>
+    </div>
+    <div class='c' style='padding:9px'>
+      <div class='st' style='margin-bottom:6px'><span class='st-l'>${ic('sliders',12)} Mode d'envoi des factures PDF</span></div>
+      <div class='cr wrap'>
+        <button type='button' class='ch ${m==='app'?'on':''}' onclick="WA.mode='app';saveWaCfg();openWaConfigM('cfg')">1. App Direct (Gratuit)</button>
+        <button type='button' class='ch ${m==='cloud'?'on':''}' onclick="WA.mode='cloud';saveWaCfg();openWaConfigM('cfg')">2. Meta Cloud API (Auto)</button>
+        <button type='button' class='ch ${m==='webhook'?'on':''}' onclick="WA.mode='webhook';saveWaCfg();openWaConfigM('cfg')">3. Passerelle / QR API</button>
+      </div>
+      <div class='ks' style='margin-top:6px'>
+        ${m==='app'?'<b>App Direct :</b> Utilise directement <b>WhatsApp Business</b> ou <b>WhatsApp</b> installé sur votre téléphone pour envoyer la Facture PDF + message client sans frais.'
+          :m==='cloud'?'<b>Meta WhatsApp Cloud API :</b> Envoi <b>100% automatique en arrière-plan</b> du PDF + message directement au client sans quitter l\'application.'
+          :'<b>Passerelle / Webhook :</b> Connectez votre numéro WhatsApp via Evolution API, UltraMsg, Green-API ou votre serveur local pour envoi PDF direct.'}
+      </div>
+    </div>
+    <div class='c' style='padding:9px'>
+      <div class='g2'>
+        <div class='f'><label>N° WhatsApp Société</label><input id='waSender' value='${E(WA.senderPhone||'+213560811600')}' placeholder='+213560811600'></div>
+        <div class='f'><label>Indicatif Pays</label><input id='waCC' value='${E(WA.countryCode||'213')}' placeholder='213'></div>
+      </div>
+      <div class='g2' style='margin-top:6px'>
+        <div class='f'><label>Application préférée (Android)</label><select id='waAppPref'>
+          <option value='auto' ${WA.appPref==='auto'?'selected':''}>Auto (WA Business d'abord)</option>
+          <option value='w4b' ${WA.appPref==='w4b'?'selected':''}>WhatsApp Business</option>
+          <option value='wa' ${WA.appPref==='wa'?'selected':''}>WhatsApp Standard</option>
+        </select></div>
+        <div class='f'><label>Langue message par défaut</label><select id='waDefLang'>
+          <option value='fr' ${WA.defLang==='fr'?'selected':''}>Français</option>
+          <option value='ar' ${WA.defLang==='ar'?'selected':''}>العربية</option>
+          <option value='bi' ${WA.defLang==='bi'?'selected':''}>Bilingue (FR + AR)</option>
+        </select></div>
+      </div>
+      ${m==='cloud'?`<div style='margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)'>
+        <div class='ks' style='margin-bottom:5px;color:var(--bl)'><b>Identifiants Meta WhatsApp Cloud API (developers.facebook.com) :</b></div>
+        <div class='g2'>
+          <div class='f'><label>Phone Number ID *</label><input id='waPhId' value='${E(WA.phoneId||'')}' placeholder='Ex: 109283746512345'></div>
+          <div class='f'><label>Version API</label><input id='waVer' value='${E(WA.apiVer||'v21.0')}' placeholder='v21.0'></div>
+        </div>
+        <div class='f' style='margin-top:6px'><label>Permanent Access Token *</label><input id='waTok' type='password' value='${E(WA.token||'')}' placeholder='EAAxxxxxx...'></div>
+      </div>`:''}
+      ${m==='webhook'?`<div style='margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)'>
+        <div class='ks' style='margin-bottom:5px;color:var(--bl)'><b>Paramètres Passerelle WhatsApp (POST JSON avec pdfBase64) :</b></div>
+        <div class='f'><label>URL Endpoint / Webhook *</label><input id='waWhUrl' value='${E(WA.webhookUrl||'')}' placeholder='https://votre-serveur.dz/api/whatsapp/send-pdf'></div>
+        <div class='g2' style='margin-top:6px'>
+          <div class='f'><label>API Key / Token</label><input id='waWhKey' type='password' value='${E(WA.webhookKey||'')}' placeholder='Clé secrète'></div>
+          <div class='f'><label>Instance / Session</label><input id='waWhInst' value='${E(WA.webhookInstance||'')}' placeholder='maghrebinox'></div>
+        </div>
+      </div>`:''}
+    </div>
+    <div class='g2'>
+      <button type='button' class='btn gn bk' onclick='saveWaConfigForm()'>${ic('ok',14)} Enregistrer Liaison</button>
+      ${m==='cloud'?`<button type='button' class='btn bl bk' onclick='testWaCloudApi()'>${ic('sync',14)} Tester Cloud API</button>`
+        :`<button type='button' class='btn bl bk' onclick='testWaDirectChat()'>${ic('msg',14)} Tester WhatsApp</button>`}
+    </div>`
+  );
+}
+function saveWaConfigForm(){
+  if($('waSender'))WA.senderPhone=$('waSender').value.trim()||'+213560811600';
+  if($('waCC'))WA.countryCode=$('waCC').value.replace(/[^0-9]/g,'')||'213';
+  if($('waAppPref'))WA.appPref=$('waAppPref').value;
+  if($('waDefLang'))WA.defLang=$('waDefLang').value;
+  if($('waPhId'))WA.phoneId=$('waPhId').value.trim();
+  if($('waVer'))WA.apiVer=$('waVer').value.trim()||'v21.0';
+  if($('waTok'))WA.token=$('waTok').value.trim();
+  if($('waWhUrl'))WA.webhookUrl=$('waWhUrl').value.trim();
+  if($('waWhKey'))WA.webhookKey=$('waWhKey').value.trim();
+  if($('waWhInst'))WA.webhookInstance=$('waWhInst').value.trim();
+  saveWaCfg();
+  tt('Configuration WhatsApp enregistrée !','gn');
+  openWaConfigM('cfg');
+}
+async function testWaCloudApi(){
+  saveWaConfigForm();
+  if(!WA.phoneId||!WA.token)return tt('Saisissez Phone Number ID et Access Token','er');
+  try{
+    tt('Vérification auprès de Meta Cloud API...','bl');
+    const r=await fetch(`https://graph.facebook.com/${WA.apiVer||'v21.0'}/${encodeURIComponent(WA.phoneId)}?fields=verified_name,display_phone_number`,{headers:{'Authorization':'Bearer '+WA.token}});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||j.error)throw new Error(j?.error?.message||`HTTP ${r.status}`);
+    WA.verifiedName=j.verified_name||j.display_phone_number||'Vérifié';
+    if(j.display_phone_number)WA.senderPhone=j.display_phone_number;
+    saveWaCfg();
+    tt(`✓ Connecté : ${WA.verifiedName} (${WA.senderPhone})`,'gn');
+    openWaConfigM('cfg');
+  }catch(e){
+    tt('Erreur connexion Meta API : '+(e.message||e),'er');
+  }
+}
+function testWaDirectChat(){
+  saveWaConfigForm();
+  const digits=waNormPhone(WA.senderPhone||'+213560811600');
+  const txt='Test liaison WhatsApp — SARL MAGHREB INOX (Steel Transformation • Relizane). L\'envoi direct des Factures Proforma PDF est actif.';
+  if(window.AndroidBridge&&typeof window.AndroidBridge.openWhatsAppChat==='function'){
+    window.AndroidBridge.openWhatsAppChat(digits,txt,WA.appPref||'auto');
+    tt('Ouverture de WhatsApp pour test...','gn');
+    return;
+  }
+  window.open(`https://wa.me/${digits}?text=${encodeURIComponent(txt)}`,'_blank');
+  tt('Ouverture WhatsApp Web...','gn');
+}
+function quickClientProformaWa(idx){
+  const c=(S.clients||[])[idx];if(!c)return;
+  S.pro.cl=Object.assign({},c);
+  localStorage.setItem(K,JSON.stringify(S));
+  openProformaM(false);
+}
+function quickClientChatWa(idx){
+  const c=(S.clients||[])[idx];if(!c)return;
+  const digits=waNormPhone(c.tel||'');
+  if(!digits)return tt('Ajoutez d\'abord le numéro téléphone de ce client','er');
+  const txt=`Bonjour ${c.nom||''},\nIci le Service Commercial de SARL MAGHREB INOX (Relizane). Nous restons à votre disposition pour vos commandes d'acier inoxydable.`;
+  if(window.AndroidBridge&&typeof window.AndroidBridge.openWhatsAppChat==='function'){
+    window.AndroidBridge.openWhatsAppChat(digits,txt,WA.appPref||'auto');
+    return;
+  }
+  window.open(`https://wa.me/${digits}?text=${encodeURIComponent(txt)}`,'_blank');
+}
+
+function openProformaShareM(channel='whatsapp',lang){
   syncPfMeta();
+  const useLang=lang||WA.defLang||'fr';
   const cfg=getProformaDocCfg(),p=S.pro,cl=p.cl||{},sigs=getEffectiveSignatories(cfg),signedCnt=sigs.filter(x=>x.img).length;
   const isWa=channel==='whatsapp',subj=`Facture Proforma N° ${p.num||'001'} — SARL MAGHREB INOX`;
-  const msg=buildProformaClientMessage(channel,lang);
-  om(`${ic(isWa?'msg':'up',16)} ${isWa?'Envoyer Facture PDF par WhatsApp':'Envoyer Facture PDF par Email'}`,
-    `<div class='c bl' style='padding:9px'>
+  const msg=buildProformaClientMessage(channel,useLang),wst=waStatusSummary();
+  om(`${ic(isWa?'msg':'up',16)} ${isWa?'Envoi Direct WhatsApp — Facture PDF':'Envoyer Facture PDF par Email'}`,
+    (isWa?`<div class='c ${wst.ok?'gn':'rd'}' style='padding:8px 10px'>
+      <div class='fl'>
+        <div class='fr'><span class='bg ${wst.cl}'>${E(wst.short)}</span><span class='ks' style='color:var(--tx)'><b>${E(wst.lbl)}</b></span></div>
+        <button type='button' class='hb' onclick="openWaConfigM('cfg')">${ic('gear',11)} Config WA</button>
+      </div>
+    </div>`:'')
+    +`<div class='c bl' style='padding:9px'>
       <div class='fl'>
         <div><b style='font-size:11px'>📄 ${E(pfPdfName())}</b><div class='ks'>Pièce jointe PDF officielle avec logo & ${signedCnt}/${sigs.length} signature(s)</div></div>
         <button type='button' class='hb' onclick='previewProforma()'>${ic('edit',11)} Signer</button>
       </div>
     </div>
     ${isWa
-      ?`<div class='f'><label>N° WhatsApp du Client</label><input id='pfShTo' type='tel' value='${E(cl.tel||'')}' placeholder='Ex: 0560... ou +213560...'></div>`
+      ?`<div class='f'><label>N° WhatsApp du Client (auto +${E(WA.countryCode||'213')})</label><input id='pfShTo' type='tel' value='${E(cl.tel||'')}' placeholder='Ex: 0560... ou +213560...'></div>`
       :`<div class='g2'><div class='f'><label>Email du Client</label><input id='pfShTo' type='email' value='${E(cl.email||'')}' placeholder='client@societe.dz'></div><div class='f'><label>Objet de l'Email</label><input id='pfShSubj' value='${E(subj)}'></div></div>`}
     <div class='fl' style='margin-top:2px'>
       <span class='ks'>Langue du message explicatif client :</span>
-      <div class='fr'>${[['fr','Français'],['ar','العربية'],['bi','FR + AR']].map(([k,l])=>`<button type='button' class='ch ${lang===k?'on':''}' onclick="openProformaShareM('${channel}','${k}')">${l}</button>`).join('')}</div>
+      <div class='fr'>${[['fr','Français'],['ar','العربية'],['bi','FR + AR']].map(([k,l])=>`<button type='button' class='ch ${useLang===k?'on':''}' onclick="openProformaShareM('${channel}','${k}')">${l}</button>`).join('')}</div>
     </div>
     <div class='f'><label>Message explicatif envoyé au client avec le PDF</label><textarea id='pfShMsg' rows='9' style='line-height:1.4;font-size:10.8px'>${E(msg)}</textarea></div>
     <div class='g2'>
-      <button type='button' class='btn ${isWa?'gn':'bl'} bk' onclick="sendProformaWithPdf('${channel}')">${ic(isWa?'msg':'up',14)} Envoyer PDF + Message</button>
+      <button type='button' class='btn ${isWa?'gn':'bl'} bk' onclick="sendProformaWithPdf('${channel}')">${ic(isWa?'msg':'up',14)} ${isWa&&WA.mode!=='app'?'Envoyer PDF Direct (API)':'Envoyer PDF + Message'}</button>
       <button type='button' class='btn ol bk' onclick='previewProforma()'>${ic('clip',14)} Aperçu & Signatures</button>
     </div>`
   );
 }
 async function sendProformaWithPdf(channel){
   syncPfMeta();
-  const p=S.pro,toRaw=String($('pfShTo')?.value||'').trim();
+  const p=S.pro,t=calcPfTotals(),toRaw=String($('pfShTo')?.value||'').trim();
   const subj=String($('pfShSubj')?.value||`Facture Proforma N° ${p.num||'001'} — SARL MAGHREB INOX`).trim();
-  const body=String($('pfShMsg')?.value||buildProformaClientMessage(channel,'fr')).trim();
+  const body=String($('pfShMsg')?.value||buildProformaClientMessage(channel,WA.defLang||'fr')).trim();
   if(channel==='whatsapp'){
     if(toRaw)p.cl.tel=toRaw;
-  }else if(toRaw){p.cl.email=toRaw;}
-  localStorage.setItem(K,JSON.stringify(S));
-  let target=toRaw;
-  if(channel==='whatsapp'){
-    target=target.replace(/[^0-9+]/g,'');
-    if(target.startsWith('0')&&target.length===10)target='213'+target.slice(1);
-    target=target.replace(/^\+/,'');
+    localStorage.setItem(K,JSON.stringify(S));
+    await dispatchWhatsAppPdf({
+      pdfHtml:buildProformaPdfHtml(),
+      fileName:pfPdfName(),
+      phoneRaw:toRaw,
+      subject:subj,
+      caption:body,
+      meta:{num:p.num||'001',client:p.cl?.nom||'Client',ttc:t.ttc,cur:t.cu},
+      webPdfFn:renderProformaWebPdfFile
+    });
+    return;
   }
+  if(toRaw)p.cl.email=toRaw;
+  localStorage.setItem(K,JSON.stringify(S));
   if(window.AndroidBridge&&typeof window.AndroidBridge.sharePdf==='function'){
-    window.AndroidBridge.sharePdf(buildProformaPdfHtml(),pfPdfName(),channel,target,subj,body);
-    tt(channel==='whatsapp'?'Génération du PDF & ouverture WhatsApp avec message client...':'Génération du PDF & ouverture Email avec message client...','gn');
+    window.AndroidBridge.sharePdf(buildProformaPdfHtml(),pfPdfName(),'email',toRaw,subj,body);
+    tt('Génération du PDF & ouverture Email avec message client...','bl');
     return;
   }
   try{
@@ -2925,19 +3263,14 @@ async function sendProformaWithPdf(channel){
     }
     const u=URL.createObjectURL(pdfFile),a=document.createElement('a');a.href=u;a.download=pdfFile.name;a.click();
     setTimeout(()=>URL.revokeObjectURL(u),4000);
-    if(channel==='whatsapp'){
-      window.open(`https://wa.me/${target}?text=${encodeURIComponent(body)}`,'_blank');
-      tt('PDF téléchargé + WhatsApp ouvert avec le message explicatif !','gn');
-    }else{
-      location.href=`mailto:${encodeURIComponent(target)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
-      tt('PDF téléchargé + Email ouvert avec le message explicatif !','bl');
-    }
+    location.href=`mailto:${encodeURIComponent(toRaw)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+    tt('PDF téléchargé + Email ouvert avec le message explicatif !','bl');
   }catch(e){
     tt('Erreur partage PDF: '+(e.message||e),'er');
   }
 }
-function shareProformaWhatsApp(){openProformaShareM('whatsapp','fr');}
-function shareProformaEmail(){openProformaShareM('email','fr');}
+function shareProformaWhatsApp(){openProformaShareM('whatsapp');}
+function shareProformaEmail(){openProformaShareM('email');}
 async function shareProformaNative(){
   syncPfMeta();
   const p=S.pro,subj=`Facture Proforma N° ${p.num||'001'} — SARL MAGHREB INOX`,txt=buildProformaClientMessage('whatsapp','fr');
@@ -3488,11 +3821,11 @@ function receiveAchat(idx){
 function openClientsM(){
   const list=S.clients||[];
   om(`${ic('users',16)} Clients & Comptes (${list.length})`,
-    `<div class='fl ks'><span>Synchronisé Supabase • Lié aux Proformas & BL</span>${can('pro')?`<button class='btn gn sm' onclick='cm();openProformaM()'>${ic('plus',12)} Proforma</button>`:''}</div>`
-    +(list.length?list.map(c=>{
+    `<div class='fl ks'><span>Synchronisé • Lié WhatsApp & Proforma</span><div class='fr'><button class='hb' style='border-color:var(--gn);color:var(--gn)' onclick="openWaConfigM('cfg')">${ic('msg',11)} WhatsApp</button>${can('pro')?`<button class='btn gn sm' onclick='cm();openProformaM()'>${ic('plus',12)} Proforma</button>`:''}</div></div>`
+    +(list.length?list.map((c,idx)=>{
       const nOff=(S.offres||[]).filter(o=>String(o.client||'').toLowerCase()===String(c.nom||'').toLowerCase()).length;
       const nBl=S.cmd.filter(o=>String(o.client||'').toLowerCase()===String(c.nom||'').toLowerCase()).length;
-      return`<div class='c' style='padding:8px'><div class='fl'><b style='font-size:11.2px'>${E(c.nom)}</b><div class='fr'><span class='bg b-bl'>${nOff} Offre(s)</span><span class='bg b-gn'>${nBl} BL</span></div></div><div class='ks' style='margin-top:3px'>${E(c.adr||'')} ${c.tel?`• Tél: ${E(c.tel)}`:''}</div><div class='ks'>NIF: <b>${E(c.nif||'-')}</b> • RC: <b>${E(c.rc||'-')}</b> • NIC: ${E(c.nic||'-')}</div></div>`;
+      return`<div class='c' style='padding:8px'><div class='fl'><b style='font-size:11.2px'>${E(c.nom)}</b><div class='fr'><span class='bg b-bl'>${nOff} Offre(s)</span><span class='bg b-gn'>${nBl} BL</span></div></div><div class='ks' style='margin-top:3px'>${E(c.adr||'')} ${c.tel?`• Tél: <b>${E(c.tel)}</b>`:''}${c.email?` • ${E(c.email)}`:''}</div><div class='ks'>NIF: <b>${E(c.nif||'-')}</b> • RC: <b>${E(c.rc||'-')}</b> • NIC: ${E(c.nic||'-')}</div><div class='fr' style='margin-top:6px'>${can('pro')?`<button class='hb' style='border-color:var(--bl);color:var(--bl)' onclick='quickClientProformaWa(${idx})'>${ic('clip',11)} Facture Proforma</button>`:''}<button class='hb' style='border-color:var(--gn);color:var(--gn)' onclick='quickClientChatWa(${idx})'>${ic('msg',11)} WhatsApp</button></div></div>`;
     }).join(''):`<div class='c ks'>Aucun client enregistré. Les fiches clients s'enregistrent automatiquement depuis la Facture Proforma.</div>`));
 }
 
@@ -3692,7 +4025,7 @@ function accOp(preview){
 function accCustom(){
   const rm=roleMeta(S.u.r),up=getPerms(S.u);
   const qas=[];
-  if(can('pro'))qas.push(`<div class='qa' onclick="go('pds');setTimeout(openProformaM,80)"><div class='ib sm gn'>${ic('tag',15)}</div>Proforma</div>`);
+  if(can('pro'))qas.push(`<div class='qa' onclick="go('pds');setTimeout(openProformaM,80)"><div class='ib sm gn'>${ic('tag',15)}</div>Proforma</div>`,`<div class='qa' onclick="openWaConfigM('cfg')"><div class='ib sm gn'>${ic('msg',15)}</div>WhatsApp</div>`);
   else if(S.u.r=='ach')qas.push(`<div class='qa' onclick='openAchatsM()'><div class='ib sm bl'>${ic('tag',15)}</div>Achats</div>`);
   else qas.push(`<div class='qa' onclick="go('pds')"><div class='ib sm bl'>${ic('scale',15)}</div>Poids</div>`);
   if(can('cmd'))qas.push(`<div class='qa' onclick='openClientsM()'><div class='ib sm gn'>${ic('users',15)}</div>Clients</div>`);
@@ -3983,7 +4316,7 @@ function RND(fid){
 }
 window.miAppResume=()=>{syncMe();if(S.u){touchOnline();if(hasSB()&&navigator.onLine)pullCloud(true);if(hasGS()&&navigator.onLine)pullGS(true);}updDot();};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.miAppResume();});
-if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=31').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=32').catch(()=>{});
 $('hi').src=IMG.mark;RND();if(hasSB())pullCloud(true);if(hasGS()||hasSheetId())pullGS(true);
 setInterval(()=>{if(document.hidden||!S.u||!navigator.onLine)return;if(hasSB())pullCloud(true);},10000);
 setInterval(()=>{if(document.hidden||!S.u||!navigator.onLine)return;if(hasGS())pullGS(true);},20000);
