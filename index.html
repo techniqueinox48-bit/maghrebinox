@@ -92,7 +92,7 @@ const ROLE_LBL={adm:'Direction / Admin',com:'Commercial',ach:'Acheteur',mag:'Mag
 const getPerms=u=>!u?[]:u.r=='adm'?[...ALL_P]:(Array.isArray(u.perms)?u.perms:(ROLE_P[u.r]||[]));
 const can=p=>!!(S.u&&(S.u.r=='adm'||getPerms(S.u).includes(p)));
 const hasCustom=u=>u.r!='adm'&&Array.isArray(u.perms)&&JSON.stringify([...u.perms].sort())!==JSON.stringify([...(ROLE_P[u.r]||[])].sort());
-const K='mi_cloud_v6',CK='mi_sb_cfg',GK='mi_gs_cfg',KEYS=['bob','tub','tpol','tol','tnc','bref','cmd','con','pdr','out','hul','of','mac','rep','val','log','usr','chat','notif','offres','fnc','eqm'],FM={R:'Rond',C:'Carré',T:'Rectangulaire'};
+const K='mi_cloud_v6',K_BAK='mi_cloud_v6_bak',CK='mi_sb_cfg',GK='mi_gs_cfg',KEYS=['bob','tub','tpol','tol','tnc','bref','cmd','con','pdr','out','hul','of','mac','rep','val','log','usr','chat','notif','offres','fnc','eqm','mvt','ach','clients'],FM={R:'Rond',C:'Carré',T:'Rectangulaire'};
 const $=i=>document.getElementById(i),fN=(n,d=0)=>Number(n||0).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}),E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),tm=()=>new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),imOf=(f,m)=>m=='797'?IMG.bob:m=='311'?IMG.tole:f=='Rond'||f=='R'?IMG.rond:IMG.rect;
 const toNum=v=>{if(typeof v=='number')return isFinite(v)?v:0;const s=String(v??'').replace(/\u00a0/g,'').replace(/kg|mm|pcs|F/gi,'').replace(/\s+/g,'').replace(',','.');const m=s.match(/-?\d+(\.\d+)?/);return m?parseFloat(m[0]):NaN};
 const nNu=v=>String(v??'').toUpperCase().replace(/[^0-9A-Z]/g,'').replace('304L','304').replace('316L','316');
@@ -101,59 +101,319 @@ const guessF=d=>{const s=nDim(d);if(!s.includes('x'))return'R';const p=s.split('
 const mkRef=(nu,d,ep,s)=>{const n=nNu(nu)||'304',fc=guessF(d),dm=nDim(d),sc=String(s||'N').toUpperCase().startsWith('B')?'B':'N';return`IN${n}-${fc}-${dm}-E${String(ep).replace('.','')}-${sc}`};
 const roleMeta=r=>({com:{ic:'truck',cl:'gn',name:'Commercial',space:'Espace Commercial & Ventes'},ach:{ic:'tag',cl:'bl',name:'Acheteur',space:'Espace Achats & Appro.'},mag:{ic:'box',cl:'bl',name:'Magasinier',space:'Espace Magasin & Stocks'},cq:{ic:'shield',cl:'rd',name:'Contrôleur Qualité',space:'Espace Contrôle Qualité'},adm:{ic:'crown',cl:'vi',name:'Direction / Admin',space:'Direction — Accès Complet'},op:{ic:'factory',cl:'gn',name:'Opérateur Production',space:'Espace Production'},cust:{ic:'users',cl:'sv',name:'Personnalisé',space:'Espace Personnalisé'}}[r]||{ic:'users',cl:'sv',name:'Utilisateur',space:'Espace Travail'});
 const catOfSS=ss=>(ss=='bob'||ss=='bref')?'mp':(ss=='con')?'con':(ss=='pdr')?'pdr':(ss=='out')?'out':(ss=='hul')?'hul':'pf';
-const mk=()=>({th:'dark',u:null,tab:'acc',admV:'dir',stkCat:'mp',ss:'bob',ps:'mac',sq:'',sf:'ALL',rq:'',rm:'ALL',wm:'R',wD:'7.93',wP:'',wCur:'DA',wTva:'19',wl:[],ts:{},dirty:[],gsQ:[],gsLast:'',usr:structuredClone(U0),bob:B0.map(x=>({c:x[0],num:x[1],kg:x[2],ep:x[3],l:x[4],nf:x[5],nu:x[5].includes('430')?'430':'304',m:x[6],de:x[7],di:508,ap:/apiram/i.test(x[1])})),tub:T0.map((x,i)=>({id:i+1,nu:String(x[0]),f:FM[x[1]],fc:x[1],d:x[2],ep:x[3],q:x[4],s:x[5]=='B'?'blanc':'noir',pu:x[6],obs:'',ref:`IN${x[0]}-${x[1]}-${x[2].replace(/Ø |×/g,v=>v=='×'?'x':'')}-E${String(x[3]).replace('.','')}-${x[5]}`})),tpol:structuredClone(TPOL0),tol:structuredClone(TOL0),tnc:[],bref:[],cmd:[],con:structuredClone(CON0),pdr:structuredClone(PDR0),out:structuredClone(OUT0),hul:structuredClone(HUL0),mac:structuredClone(MAC0),of:[],chat:[],notif:[],offres:[],fnc:[],eqm:structuredClone(EQM0),rep:R0.map((x,i)=>({id:i+1,d1:'20'+x[0],d2:'20'+x[1],op:OPS[x[2]],m:x[3],des:x[4],ep:x[5],nu:x[6],qte:x[7],nc:x[8],dec:x[9]})),val:structuredClone(VAL0),log:[{t:'09:40',x:'Demande sortie Bobine #4 (1200 kg)'},{t:'09:00',x:'Lot V-02 certifié CQ → attente Magasinier'}]});
-let S=JSON.parse(localStorage.getItem(K)||localStorage.getItem('mi_cloud_v5')||localStorage.getItem('mi_cloud_v4')||localStorage.getItem('mi_cloud_v3')||'null')||mk();
-['usr','tpol','tnc','bref','cmd','pdr','out','hul','of','chat','notif','offres','fnc','eqm','gsQ','ts','dirty'].forEach(k=>{if(!S[k])S[k]=(k=='usr'?structuredClone(U0):k=='tpol'?structuredClone(TPOL0):k=='pdr'?structuredClone(PDR0):k=='out'?structuredClone(OUT0):k=='hul'?structuredClone(HUL0):k=='ts'?{}:[])});
+
+/* ---- SÉCURITÉ AUTHENTIFICATION (SHA-256 SALTED + ANTI-BRUTEFORCE + SESSION) ---- */
+function sha256Hex(str){
+  const K256=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const bytes=unescape(encodeURIComponent(String(str||'')));
+  const l=bytes.length,words=[];
+  for(let i=0;i<l;i++)words[i>>2]|=(bytes.charCodeAt(i)&255)<<(24-(i%4)*8);
+  words[l>>2]|=0x80<<(24-(l%4)*8);
+  words[((l+8)>>6<<4)+15]=l*8;
+  let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const w=new Array(64);
+  for(let i=0;i<words.length;i+=16){
+    for(let j=0;j<16;j++)w[j]=words[i+j]|0;
+    for(let j=16;j<64;j++){
+      const s0=((w[j-15]>>>7)|(w[j-15]<<25))^((w[j-15]>>>18)|(w[j-15]<<14))^(w[j-15]>>>3);
+      const s1=((w[j-2]>>>17)|(w[j-2]<<15))^((w[j-2]>>>19)|(w[j-2]<<13))^(w[j-2]>>>10);
+      w[j]=(w[j-16]+s0+w[j-7]+s1)|0;
+    }
+    let [a,b,c,d,e,f,g,h]=H;
+    for(let j=0;j<64;j++){
+      const S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7));
+      const ch=(e&f)^(~e&g);
+      const t1=(h+S1+ch+K256[j]+w[j])|0;
+      const S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10));
+      const maj=(a&b)^(a&c)^(b&c);
+      const t2=(S0+maj)|0;
+      h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;
+    }
+    H=[H[0]+a|0,H[1]+b|0,H[2]+c|0,H[3]+d|0,H[4]+e|0,H[5]+f|0,H[6]+g|0,H[7]+h|0];
+  }
+  return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
+}
+function hashPw(plain,salt){
+  const s=salt||('mi'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4));
+  return`sha256:v1:${s}:${sha256Hex('MI_AUTH_V1|'+s+'|'+String(plain||''))}`;
+}
+function verifyPw(u,plain){
+  if(!u||!plain)return false;
+  const h=String(u.pwHash||'');
+  if(h.startsWith('sha256:v1:')){
+    const parts=h.split(':');
+    const salt=parts[2]||'',dig=parts[3]||'';
+    return sha256Hex('MI_AUTH_V1|'+salt+'|'+plain)===dig;
+  }
+  const legacy=u.pw||(u.p+'mi');
+  if(plain===legacy){
+    u.pwHash=hashPw(plain);delete u.pw;return true;
+  }
+  return false;
+}
+function migrateUserHashes(arr){
+  if(!Array.isArray(arr))return false;
+  let ch=0;
+  arr.forEach(u=>{
+    if(!u)return;
+    if(!u.pwHash){u.pwHash=hashPw(u.pw||(u.p+'mi'));ch=1;}
+    if('pw' in u){delete u.pw;ch=1;}
+    if(!u._upd)u._upd=new Date().toISOString();
+  });
+  return !!ch;
+}
+const _remEnc=o=>{try{return btoa(unescape(encodeURIComponent(JSON.stringify(o))))}catch(e){return''}};
+const _remDec=s=>{try{return JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){try{return JSON.parse(s)}catch(e2){return null}}};
+const mk=()=>({th:'dark',u:null,sess:null,tab:'acc',admV:'dir',stkCat:'mp',ss:'bob',ps:'mac',sq:'',sf:'ALL',rq:'',rm:'ALL',wm:'R',wD:'7.93',wP:'',wCur:'DA',wTva:'19',wl:[],ts:{},dirty:[],gsQ:[],gsLast:'',lastBak:'',mvt:[],ach:[],clients:[],usr:structuredClone(U0),bob:B0.map(x=>({c:x[0],num:x[1],kg:x[2],ep:x[3],l:x[4],nf:x[5],nu:x[5].includes('430')?'430':'304',m:x[6],de:x[7],di:508,ap:/apiram/i.test(x[1])})),tub:T0.map((x,i)=>({id:i+1,nu:String(x[0]),f:FM[x[1]],fc:x[1],d:x[2],ep:x[3],q:x[4],s:x[5]=='B'?'blanc':'noir',pu:x[6],obs:'',ref:`IN${x[0]}-${x[1]}-${x[2].replace(/Ø |×/g,v=>v=='×'?'x':'')}-E${String(x[3]).replace('.','')}-${x[5]}`})),tpol:structuredClone(TPOL0),tol:structuredClone(TOL0),tnc:[],bref:[],cmd:[],con:structuredClone(CON0),pdr:structuredClone(PDR0),out:structuredClone(OUT0),hul:structuredClone(HUL0),mac:structuredClone(MAC0),of:[],chat:[],notif:[],offres:[],fnc:[],eqm:structuredClone(EQM0),rep:R0.map((x,i)=>({id:i+1,d1:'20'+x[0],d2:'20'+x[1],op:OPS[x[2]],m:x[3],des:x[4],ep:x[5],nu:x[6],qte:x[7],nc:x[8],dec:x[9]})),val:structuredClone(VAL0),log:[{t:'09:40',x:'Demande sortie Bobine #4 (1200 kg)'},{t:'09:00',x:'Lot V-02 certifié CQ → attente Magasinier'}]});
+function loadSafeState(){
+  const tryParse=key=>{try{const raw=localStorage.getItem(key);if(!raw)return null;const p=JSON.parse(raw);return p&&typeof p==='object'&&Array.isArray(p.bob)?p:null;}catch(e){return null;}};
+  return tryParse(K)||tryParse(K_BAK)||tryParse('mi_cloud_v5')||tryParse('mi_cloud_v4')||tryParse('mi_cloud_v3')||mk();
+}
+let _lastBakTs=0;
+function safeSaveLS(forceBak){
+  try{
+    const raw=JSON.stringify(S);
+    localStorage.setItem(K,raw);
+    if(forceBak||Date.now()-_lastBakTs>25000){
+      try{localStorage.setItem(K_BAK,raw);_lastBakTs=Date.now();S.lastBak=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}catch(e2){}
+    }
+    return true;
+  }catch(e){
+    try{
+      if(Array.isArray(S.log)&&S.log.length>30)S.log=S.log.slice(0,30);
+      if(Array.isArray(S.mvt)&&S.mvt.length>250)S.mvt=S.mvt.slice(0,250);
+      localStorage.setItem(K,JSON.stringify(S));
+      return true;
+    }catch(e2){return false;}
+  }
+}
+let S=loadSafeState();
+['usr','tpol','tnc','bref','cmd','pdr','out','hul','of','chat','notif','offres','fnc','eqm','mvt','ach','clients','gsQ','ts','dirty'].forEach(k=>{if(!S[k])S[k]=(k=='usr'?structuredClone(U0):k=='tpol'?structuredClone(TPOL0):k=='pdr'?structuredClone(PDR0):k=='out'?structuredClone(OUT0):k=='hul'?structuredClone(HUL0):k=='ts'?{}:[])});
+migrateUserHashes(S.usr);
 if(!S.eqm||!S.eqm.length)S.eqm=structuredClone(EQM0);
 if(!S.out.length)S.out=structuredClone(OUT0);
 if(!S.hul.length)S.hul=structuredClone(HUL0);
 if(S.pdr.length<=8&&S.pdr.some(x=>x.ref=='PDR-6812B-GF38'))S.pdr=structuredClone(PDR0);
 if(S.con.length<=6&&!S.con.some(x=>x.cat))S.con=structuredClone(CON0);
 if(!S.ps)S.ps='mac';if(!S.admV)S.admV='dir';if(!S.stkCat)S.stkCat=catOfSS(S.ss||'bob');if(!S.wCur)S.wCur='DA';if(!S.wD)S.wD='7.93';if(S.wP===undefined)S.wP='';if(!Array.isArray(S.wl))S.wl=[];delete S.wTax;if(S.wTva===undefined||S.wTva==='')S.wTva='19';if(!Array.isArray(S.clients))S.clients=[];if(!S.pro)S.pro={num:'00001/26',dt:new Date().toISOString().slice(0,10),bl:'',pay:'CHEQUE OU VIREMENT',cl:{nom:'',adr:'',nif:'',nic:'',rc:'',ai:'',tel:''}};
-const syncMe=()=>{if(!S.u)return;const f=S.usr.find(x=>x.p===S.u.p);if(f){if(f.active===false){S.u=null;return;}S.u={p:f.p,n:f.n,r:f.r,l:f.l,uname:f.uname,active:f.active!==false,perms:f.perms?([...f.perms]):undefined};}};syncMe();
+const syncMe=()=>{
+  if(!S.u)return;
+  if(S.sess&&S.sess.exp&&Date.now()>S.sess.exp){S.u=null;S.sess=null;return;}
+  const f=S.usr.find(x=>x.p===S.u.p);
+  if(f){
+    if(f.active===false){S.u=null;S.sess=null;return;}
+    S.u={p:f.p,n:f.n,r:f.r,l:f.l,uname:f.uname,active:f.active!==false,perms:f.perms?([...f.perms]):undefined};
+  }
+};syncMe();
 let SB=JSON.parse(localStorage.getItem(CK)||'null')||DEFAULT_SB;
 let GS=JSON.parse(localStorage.getItem(GK)||'null')||DEFAULT_GS;if(!GS.sheetId||GS.sheetId=='16cO5pGf2mZ2JPDzys6e0jQWcwd6hxy8uvZQkVFd9Ah0'){GS.sheetId=DEFAULT_GS.sheetId;localStorage.setItem(GK,JSON.stringify(GS))}
 let cSt='lo',cErr='',gSt='lo',gErr='',busy=0,gBusy=0;
-(()=>{const q=new URLSearchParams(location.search);let ch=0;if(q.get('sb')&&q.get('k')){SB={url:q.get('sb').replace(/\/+$/,''),key:q.get('k').trim()};localStorage.setItem(CK,JSON.stringify(SB));ch=1}if(q.get('gs')||q.get('sid')){GS={sheetId:(q.get('sid')||GS.sheetId||DEFAULT_GS.sheetId).trim(),url:(q.get('gs')||GS.url||'').trim(),token:(q.get('gt')||GS.token||'').trim()};localStorage.setItem(GK,JSON.stringify(GS));ch=1}if(ch)history.replaceState({},'',location.pathname)})();
+(()=>{const q=new URLSearchParams(location.search);let ch=0;if(q.get('sb')&&q.get('k')){SB={url:q.get('sb').replace(/\/+$/,''),key:q.get('k').trim(),jwt:SB.jwt||''};localStorage.setItem(CK,JSON.stringify(SB));ch=1}if(q.get('gs')||q.get('sid')){GS={sheetId:(q.get('sid')||GS.sheetId||DEFAULT_GS.sheetId).trim(),url:(q.get('gs')||GS.url||'').trim(),token:(q.get('gt')||GS.token||'').trim()};localStorage.setItem(GK,JSON.stringify(GS));ch=1}if(ch)history.replaceState({},'',location.pathname)})();
 const hasSB=()=>!!(SB&&SB.url&&SB.key),hasGS=()=>!!(GS&&GS.url),hasSheetId=()=>!!(GS&&GS.sheetId);
 const sheetUrl=()=>`https://docs.google.com/spreadsheets/d/${GS.sheetId}/edit`;
 const STK_KEYS=['bob','bref','tub','tpol','tol','tnc','con','pdr','out','hul'];
+function recordMvt(cat,ref,des,sens,qty,unit,source,refDoc,note){
+  if(!Array.isArray(S.mvt))S.mvt=[];
+  const now=new Date();
+  S.mvt.unshift({
+    id:'MVT-'+now.getTime().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase(),
+    dt:now.toISOString().slice(0,10),tm:tm(),cat:cat||'STOCK',ref:String(ref||''),des:String(des||''),
+    sens:sens||'ADJ',qty:+(qty||0),unit:unit||'kg',source:source||'STOCK',refDoc:String(refDoc||''),
+    note:String(note||''),by:S.u?S.u.n:'Système',_upd:now.toISOString()
+  });
+  S.mvt=S.mvt.slice(0,400);
+  if(!S.dirty.includes('mvt'))S.dirty.push('mvt');
+}
 const sv=(keys)=>{
-  localStorage.setItem(K,JSON.stringify(S));
+  safeSaveLS(false);
   if(keys&&keys.length){
     if(!window._inNotif&&S.u&&keys.some(k=>STK_KEYS.includes(k))){
       const lbls=keys.filter(k=>STK_KEYS.includes(k)).join(', ').toUpperCase();
       pushNotif('stk',['mag','adm'],`Mouvement Stock (${lbls})`,`Modification effectuée par ${S.u.n}`,true);
     }
-    keys.forEach(k=>{if(!S.dirty.includes(k))S.dirty.push(k)});
-    localStorage.setItem(K,JSON.stringify(S));
-    if(hasSB())pushCloud(keys);
+    const nowIso=new Date().toISOString();
+    keys.forEach(k=>{
+      if(k==='usr')migrateUserHashes(S.usr);
+      if(Array.isArray(S[k]))S[k].forEach(it=>{if(it&&typeof it==='object'&&!it._upd)it._upd=nowIso;});
+      if(!S.dirty.includes(k))S.dirty.push(k);
+    });
+    safeSaveLS(true);
+    if(hasSB()&&navigator.onLine)pushCloud(keys);
   }
 };
-const tt=(m,c='ok')=>{const d=document.createElement('div');d.className='t '+c;d.textContent=m;$('ts').appendChild(d);setTimeout(()=>d.remove(),2900)},lg=x=>{S.log.unshift({t:tm(),x});S.log=S.log.slice(0,45)},pc=()=>S.val.filter(v=>v.st!='VALIDE'&&v.st!='REJETE').length;
+const tt=(m,c='ok')=>{const d=document.createElement('div');d.className='t '+c;d.textContent=m;$('ts').appendChild(d);setTimeout(()=>d.remove(),2900)},lg=x=>{S.log.unshift({t:tm(),dt:new Date().toISOString().slice(0,10),x});S.log=S.log.slice(0,80)},pc=()=>S.val.filter(v=>v.st!='VALIDE'&&v.st!='REJETE').length;
 let _mT=0;
 const om=(t,b)=>{clearTimeout(_mT);const mb=$('mb');mb.classList.remove('closing','hd');$('ms').innerHTML=`<div class='fl'><b style='font-size:13px'>${t}</b><button class='hb ic-o' onclick='cm()' aria-label='Fermer'>${ic('x',16)}</button></div>${b}`;if(window.updBackBtn)updBackBtn()},zm=(s,l)=>om(l,`<div style='background:#FFF;border-radius:14px;padding:12px;text-align:center'><img src='${s}' style='max-width:100%;max-height:230px;object-fit:contain'></div>`);
-const updDot=()=>{const e=$('cd');if(e){const m={ok:['d-ok','SB'],sy:['d-sy','..'],er:['d-er','SB!'],lo:['d-lo','SB']}[cSt]||['d-lo','SB'];e.innerHTML=`<i class='dot ${m[0]}'></i><span>${m[1]}</span>`}const g=$('gd');if(g){const m={ok:['d-ok','GS'],ro:['d-sy','CSV'],sy:['d-sy','..'],er:['d-er','GS!'],lo:['d-lo','GS']}[gSt]||['d-lo','GS'];g.innerHTML=`<i class='dot ${m[0]}'></i><span>${m[1]}</span>`}};
+const updDot=()=>{const e=$('cd');if(e){const m={ok:['d-ok','SB'],sy:['d-sy','..'],er:['d-er','SB!'],lo:['d-lo','SB']}[cSt]||['d-lo','SB'];e.innerHTML=`<i class='dot ${m[0]}'></i><span>${m[1]}${S.dirty.length?`(${S.dirty.length})`:''}</span>`}const g=$('gd');if(g){const m={ok:['d-ok','GS'],ro:['d-sy','CSV'],sy:['d-sy','..'],er:['d-er','GS!'],lo:['d-lo','GS']}[gSt]||['d-lo','GS'];g.innerHTML=`<i class='dot ${m[0]}'></i><span>${m[1]}${S.gsQ.length?`(${S.gsQ.length})`:''}</span>`}};
 const deny=p=>tt(`Permission requise : ${(PERMS.find(x=>x[0]==p)||[0,p])[1]}`,'er');
-function sbHdr(extra={}){const h={'apikey':SB.key,'Content-Type':'application/json'};if(SB.key&&SB.key.startsWith('eyJ'))h['Authorization']='Bearer '+SB.key;return Object.assign(h,extra)}
-async function pushCloud(keys){if(!hasSB()||!navigator.onLine){cSt=hasSB()?'er':'lo';updDot();return false}const ks=[...new Set([...(keys||[]),...S.dirty])];if(!ks.length)return true;cSt='sy';updDot();try{const now=new Date().toISOString();const rows=ks.map(k=>({k,v:S[k],updated_by:S.u?.n||'System',updated_at:now}));const r=await fetch(`${SB.url}/rest/v1/mi_store?on_conflict=k`,{method:'POST',headers:sbHdr({'Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(rows)});if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(`HTTP ${r.status} ${tx.slice(0,80)}`)}ks.forEach(k=>S.ts[k]=now);S.dirty=S.dirty.filter(k=>!ks.includes(k));localStorage.setItem(K,JSON.stringify(S));cSt='ok';cErr='';updDot();return true}catch(e){cSt='er';cErr=String(e.message||e);updDot();return false}}
-async function pullCloud(silent=true){if(!hasSB()||busy)return;if(!navigator.onLine){cSt='er';cErr='Pas d\'internet';updDot();return}busy=1;if(!silent){cSt='sy';updDot()}try{if(S.dirty.length)await pushCloud(S.dirty);const r=await fetch(`${SB.url}/rest/v1/mi_store?select=k,v,updated_at`,{headers:sbHdr()});if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(`HTTP ${r.status} ${tx.slice(0,80)}`)}const rows=await r.json();if(!rows.length){await pushCloud(KEYS);if(!silent)tt('Supabase initialisé !')}else{let ch=0;rows.forEach(row=>{if(KEYS.includes(row.k)&&(!S.ts[row.k]||row.updated_at>S.ts[row.k])){S[row.k]=row.v;S.ts[row.k]=row.updated_at;ch=1}});if(ch){syncMe();localStorage.setItem(K,JSON.stringify(S));const aid=document.activeElement?.id;RND(aid=='sqi'||aid=='rqi'?aid:null);if(!silent)tt('Cloud synchronisé !')}}cSt='ok';cErr='';updDot()}catch(e){cSt='er';cErr=String(e.message||e);updDot();if(!silent)tt('Erreur Supabase: '+cErr,'er')}finally{busy=0}}
+function sbHdr(extra={}){
+  const h={'apikey':SB.key,'Content-Type':'application/json'};
+  if(SB.jwt)h['Authorization']='Bearer '+SB.jwt;
+  else if(SB.key&&SB.key.startsWith('eyJ'))h['Authorization']='Bearer '+SB.key;
+  return Object.assign(h,extra);
+}
+function mergeCloudKey(k,loc,rem){
+  if(!Array.isArray(rem))return rem;
+  if(!Array.isArray(loc)||!loc.length)return rem;
+  const idFn={usr:x=>x.p,bob:x=>String(x.c),tub:x=>x.ref||String(x.id),tpol:x=>x.code||String(x.id),of:x=>x.id,val:x=>x.id,chat:x=>x.id,notif:x=>x.id,offres:x=>x.id,fnc:x=>x.id,eqm:x=>String(x.id),mvt:x=>x.id,ach:x=>x.id,clients:x=>x.id||x.nom,con:x=>x.ref||String(x.id),pdr:x=>x.ref||String(x.id),out:x=>x.ref||String(x.id),hul:x=>x.ref||String(x.id)}[k];
+  if(!idFn)return rem;
+  const map=new Map();
+  rem.forEach(r=>{if(r&&typeof r==='object'){const id=idFn(r);if(id)map.set(id,r);}});
+  loc.forEach(l=>{
+    if(!l||typeof l!=='object')return;
+    const id=idFn(l);if(!id)return;
+    const ex=map.get(id);
+    if(!ex){
+      if(k==='chat'||k==='notif'||k==='mvt'||k==='val'||k==='of'||k==='fnc'||k==='offres'||k==='ach'||k==='clients'||S.dirty.includes(k))map.set(id,l);
+    }else{
+      const lu=String(l._upd||l.lastSeen||''),ru=String(ex._upd||ex.lastSeen||'');
+      if(k==='usr'){
+        const merged=Object.assign({},ex,lu>ru?l:{});
+        if(!merged.pwHash&&l.pwHash)merged.pwHash=l.pwHash;
+        if(l.lastSeen&&(!ex.lastSeen||l.lastSeen>ex.lastSeen)){merged.lastSeen=l.lastSeen;merged.online=l.online;}
+        delete merged.pw;
+        map.set(id,merged);
+      }else if(S.dirty.includes(k)&&lu>=ru){
+        map.set(id,l);
+      }
+    }
+  });
+  let out=[...map.values()];
+  if(k==='chat')out=out.slice(-150);
+  if(k==='notif')out=out.slice(0,80);
+  if(k==='mvt')out=out.slice(0,400);
+  return out;
+}
+async function pushCloud(keys){
+  if(!hasSB()||!navigator.onLine){cSt=hasSB()?'er':'lo';updDot();return false}
+  const ks=[...new Set([...(keys||[]),...S.dirty])].filter(k=>KEYS.includes(k));
+  if(!ks.length)return true;
+  cSt='sy';updDot();
+  try{
+    migrateUserHashes(S.usr);
+    const now=new Date().toISOString();
+    const rows=ks.map(k=>({k,v:S[k],updated_by:S.u?.n||'System',updated_at:now}));
+    const r=await fetch(`${SB.url}/rest/v1/mi_store?on_conflict=k`,{method:'POST',headers:sbHdr({'Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(rows)});
+    if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(`HTTP ${r.status} ${tx.slice(0,90)}`)}
+    ks.forEach(k=>S.ts[k]=now);
+    S.dirty=S.dirty.filter(k=>!ks.includes(k));
+    safeSaveLS(false);
+    cSt='ok';cErr='';updDot();return true;
+  }catch(e){cSt='er';cErr=String(e.message||e);updDot();return false}
+}
+async function pullCloud(silent=true){
+  if(!hasSB()||busy)return;
+  if(!navigator.onLine){cSt='er';cErr='Hors ligne (données protégées en local)';updDot();return}
+  busy=1;if(!silent){cSt='sy';updDot()}
+  try{
+    if(S.dirty.length)await pushCloud(S.dirty);
+    const r=await fetch(`${SB.url}/rest/v1/mi_store?select=k,v,updated_at`,{headers:sbHdr()});
+    if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(`HTTP ${r.status} ${tx.slice(0,90)}`)}
+    const rows=await r.json();
+    if(!rows.length){await pushCloud(KEYS);if(!silent)tt('Supabase initialisé !')}
+    else{
+      let ch=0;
+      rows.forEach(row=>{
+        if(!KEYS.includes(row.k))return;
+        if(!S.ts[row.k]||row.updated_at>S.ts[row.k]){
+          const merged=mergeCloudKey(row.k,S[row.k],row.v);
+          if(row.k==='usr')migrateUserHashes(merged);
+          S[row.k]=merged;
+          if(!S.dirty.includes(row.k))S.ts[row.k]=row.updated_at;
+          ch=1;
+        }
+      });
+      if(ch){
+        syncMe();safeSaveLS(true);
+        const aid=document.activeElement?.id;RND(aid=='sqi'||aid=='rqi'?aid:null);
+        if(!silent)tt('Cloud synchronisé (fusion sécurisée) !','gn');
+      }else if(!silent){tt('Supabase déjà à jour','in');}
+    }
+    cSt='ok';cErr='';updDot();
+  }catch(e){cSt='er';cErr=String(e.message||e);updDot();if(!silent)tt('Erreur Supabase: '+cErr,'er')}
+  finally{busy=0}
+}
 function parseCSV(txt){const rows=[];let cur=[],cell='',q=0;for(let i=0;i<txt.length;i++){const c=txt[i];if(q){if(c=='"'&&txt[i+1]=='"'){cell+='"';i++}else if(c=='"')q=0;else cell+=c}else{if(c=='"')q=1;else if(c==','){cur.push(cell);cell=''}else if(c=='\r'||c=='\n'){if(c=='\r'&&txt[i+1]=='\n')i++;cur.push(cell);rows.push(cur);cur=[];cell=''}else cell+=c}}if(cell||cur.length){cur.push(cell);rows.push(cur)}return rows}
 async function fetchCsvTab(name){const u=`https://docs.google.com/spreadsheets/d/${GS.sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(name)}`;const r=await fetch(u);if(!r.ok)throw new Error('CSV HTTP '+r.status);return parseCSV(await r.text())}
-function applySheetTabs(tabs,silent){const touched=[];if(tabs.bob&&tabs.bob.length){if(JSON.stringify(S.bob)!==JSON.stringify(tabs.bob)){S.bob=tabs.bob;touched.push('bob')}}if(tabs.tub&&tabs.tub.length){const prev=JSON.stringify(S.tub.map(x=>[x.nu,x.d,x.ep,x.q,x.obs||'']));const mapped=tabs.tub.map((r,i)=>{const fc=guessF(r.d);return{id:i+1,_row:r._row,nu:nNu(r.nu||r.nuRaw)||'304',nuRaw:r.nuRaw||r.nu,f:FM[fc],fc,d:r.d,ep:+r.ep,q:+r.q||0,s:r.s||'noir',pu:+r.pu||0,pn:+r.pn||0,obs:r.obs||'',ref:mkRef(r.nu||r.nuRaw,r.d,r.ep,r.s)}});if(JSON.stringify(mapped.map(x=>[x.nu,x.d,x.ep,x.q,x.obs||'']))!==prev||S.tub.length!==mapped.length){S.tub=mapped;touched.push('tub')}}if(tabs.tpol&&tabs.tpol.length){if(JSON.stringify(S.tpol)!==JSON.stringify(tabs.tpol)){S.tpol=tabs.tpol;touched.push('tpol')}}if(tabs.tol&&tabs.tol.length){const mapped=tabs.tol.map((r,i)=>({id:i+1,_row:r._row,L:r.L,W:r.W,d:r.d||`${r.L}×${r.W}`,nu:r.nu,f:nNu(r.nu)=='430'?'BA':'2B',ep:+r.ep||0,q:+r.q||0,pu:+r.pu||0,pn:+r.pn||0,obs:r.obs||''}));if(JSON.stringify(S.tol)!==JSON.stringify(mapped)){S.tol=mapped;touched.push('tol')}}if(Array.isArray(tabs.tnc)){const mapped=tabs.tnc.map((r,i)=>({id:i+1,_row:r._row,L:r.L,W:r.W,d:r.d||`${r.L}×${r.W}`,nu:r.nu,ep:+r.ep||0,q:+r.q||0,pu:+r.pu||0,pn:+r.pn||0,cause:r.cause||''}));if(JSON.stringify(S.tnc)!==JSON.stringify(mapped)){S.tnc=mapped;touched.push('tnc')}}if(Array.isArray(tabs.bref)){const mapped=tabs.bref.map((r,i)=>({id:i+1,_row:r._row,nu:r.nu,d:r.d,ep:+r.ep||0,kg:+r.kg||0,obs:r.obs||''}));if(JSON.stringify(S.bref)!==JSON.stringify(mapped)){S.bref=mapped;touched.push('bref')}}if(Array.isArray(tabs.cmd)){const mapped=tabs.cmd.map((r,i)=>({id:i+1,_row:r._row,bl:r.bl,dtCmd:r.dtCmd,qte:r.qte,client:r.client,des:r.des,kg:r.kg,dtLiv:r.dtLiv,st:r.st}));if(JSON.stringify(S.cmd)!==JSON.stringify(mapped)){S.cmd=mapped;touched.push('cmd')}}if(tabs.con&&tabs.con.length&&JSON.stringify(S.con)!==JSON.stringify(tabs.con)){S.con=tabs.con;touched.push('con')}if(tabs.pdr&&tabs.pdr.length&&JSON.stringify(S.pdr)!==JSON.stringify(tabs.pdr)){S.pdr=tabs.pdr;touched.push('pdr')}if(tabs.out&&tabs.out.length&&JSON.stringify(S.out)!==JSON.stringify(tabs.out)){S.out=tabs.out;touched.push('out')}if(tabs.hul&&tabs.hul.length&&JSON.stringify(S.hul)!==JSON.stringify(tabs.hul)){S.hul=tabs.hul;touched.push('hul')}S.gsLast=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});if(touched.length){lg(`Sheets → App : ${touched.join(', ')} mis à jour`);touched.push('log');sv(touched);const aid=document.activeElement?.id;RND(aid=='sqi'||aid=='rqi'?aid:null);if(!silent)tt(`Sheets importé (${touched.filter(x=>x!='log').join(', ')})`,'gn')}else{localStorage.setItem(K,JSON.stringify(S));if(!silent)tt('Déjà à jour avec Google Sheets','in')}}
-async function gsPost(payload){if(!hasGS())return false;if(!navigator.onLine){S.gsQ.push(payload);localStorage.setItem(K,JSON.stringify(S));gSt='er';gErr='Hors ligne (en file)';updDot();tt('Enregistré en file hors-ligne → envoi au retour','in');return false}gSt='sy';updDot();try{const body=JSON.stringify(Object.assign({},payload,{token:GS.token||'',user:S.u?.n||'App'}));const r=await fetch(GS.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!j.ok)throw new Error(j.error||'Erreur Apps Script');gSt='ok';gErr='';updDot();return j}catch(e){S.gsQ.push(payload);localStorage.setItem(K,JSON.stringify(S));gSt='er';gErr=String(e.message||e);updDot();tt('File Sheets: '+gErr,'er');return false}}
-async function flushGsQ(){if(!hasGS()||!navigator.onLine||!S.gsQ.length)return true;const ops=[...S.gsQ];try{const r=await fetch(GS.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'batch',token:GS.token||'',ops})});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(j.ok){S.gsQ=[];localStorage.setItem(K,JSON.stringify(S));return true}throw new Error(j.error||'Batch KO')}catch(e){gErr=String(e.message||e);gSt='er';updDot();return false}}
+function applySheetTabs(tabs,silent){
+  if(S.gsQ&&S.gsQ.length){if(!silent)tt(`Sync bloquée : ${S.gsQ.length} écriture(s) en attente d'envoi vers Sheets`,'in');return;}
+  const touched=[];
+  if(tabs.bob&&tabs.bob.length&&!S.dirty.includes('bob')){if(JSON.stringify(S.bob)!==JSON.stringify(tabs.bob)){S.bob=tabs.bob;touched.push('bob')}}
+  if(tabs.tub&&tabs.tub.length&&!S.dirty.includes('tub')){const prev=JSON.stringify(S.tub.map(x=>[x.nu,x.d,x.ep,x.q,x.obs||'']));const mapped=tabs.tub.map((r,i)=>{const fc=guessF(r.d);return{id:i+1,_row:r._row,nu:nNu(r.nu||r.nuRaw)||'304',nuRaw:r.nuRaw||r.nu,f:FM[fc],fc,d:r.d,ep:+r.ep,q:+r.q||0,s:r.s||'noir',pu:+r.pu||0,pn:+r.pn||0,obs:r.obs||'',ref:mkRef(r.nu||r.nuRaw,r.d,r.ep,r.s)}});if(JSON.stringify(mapped.map(x=>[x.nu,x.d,x.ep,x.q,x.obs||'']))!==prev||S.tub.length!==mapped.length){S.tub=mapped;touched.push('tub')}}
+  if(tabs.tpol&&tabs.tpol.length&&!S.dirty.includes('tpol')){if(JSON.stringify(S.tpol)!==JSON.stringify(tabs.tpol)){S.tpol=tabs.tpol;touched.push('tpol')}}
+  if(tabs.tol&&tabs.tol.length&&!S.dirty.includes('tol')){const mapped=tabs.tol.map((r,i)=>({id:i+1,_row:r._row,L:r.L,W:r.W,d:r.d||`${r.L}×${r.W}`,nu:r.nu,f:nNu(r.nu)=='430'?'BA':'2B',ep:+r.ep||0,q:+r.q||0,pu:+r.pu||0,pn:+r.pn||0,obs:r.obs||''}));if(JSON.stringify(S.tol)!==JSON.stringify(mapped)){S.tol=mapped;touched.push('tol')}}
+  if(Array.isArray(tabs.tnc)&&!S.dirty.includes('tnc')){const mapped=tabs.tnc.map((r,i)=>({id:i+1,_row:r._row,L:r.L,W:r.W,d:r.d||`${r.L}×${r.W}`,nu:r.nu,ep:+r.ep||0,q:+r.q||0,pu:+r.pu||0,pn:+r.pn||0,cause:r.cause||''}));if(JSON.stringify(S.tnc)!==JSON.stringify(mapped)){S.tnc=mapped;touched.push('tnc')}}
+  if(Array.isArray(tabs.bref)&&!S.dirty.includes('bref')){const mapped=tabs.bref.map((r,i)=>({id:i+1,_row:r._row,nu:r.nu,d:r.d,ep:+r.ep||0,kg:+r.kg||0,obs:r.obs||''}));if(JSON.stringify(S.bref)!==JSON.stringify(mapped)){S.bref=mapped;touched.push('bref')}}
+  if(Array.isArray(tabs.cmd)&&!S.dirty.includes('cmd')){const mapped=tabs.cmd.map((r,i)=>({id:i+1,_row:r._row,bl:r.bl,dtCmd:r.dtCmd,qte:r.qte,client:r.client,des:r.des,kg:r.kg,dtLiv:r.dtLiv,st:r.st}));if(JSON.stringify(S.cmd)!==JSON.stringify(mapped)){S.cmd=mapped;touched.push('cmd')}}
+  if(tabs.con&&tabs.con.length&&!S.dirty.includes('con')&&JSON.stringify(S.con)!==JSON.stringify(tabs.con)){S.con=tabs.con;touched.push('con')}
+  if(tabs.pdr&&tabs.pdr.length&&!S.dirty.includes('pdr')&&JSON.stringify(S.pdr)!==JSON.stringify(tabs.pdr)){S.pdr=tabs.pdr;touched.push('pdr')}
+  if(tabs.out&&tabs.out.length&&!S.dirty.includes('out')&&JSON.stringify(S.out)!==JSON.stringify(tabs.out)){S.out=tabs.out;touched.push('out')}
+  if(tabs.hul&&tabs.hul.length&&!S.dirty.includes('hul')&&JSON.stringify(S.hul)!==JSON.stringify(tabs.hul)){S.hul=tabs.hul;touched.push('hul')}
+  S.gsLast=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  if(touched.length){lg(`Sheets → App : ${touched.join(', ')} mis à jour`);touched.push('log');sv(touched);const aid=document.activeElement?.id;RND(aid=='sqi'||aid=='rqi'?aid:null);if(!silent)tt(`Sheets importé (${touched.filter(x=>x!='log').join(', ')})`,'gn')}
+  else{safeSaveLS(false);if(!silent)tt('Déjà à jour avec Google Sheets','in')}
+}
+async function gsPost(payload){if(!hasGS())return false;if(!navigator.onLine){S.gsQ.push(payload);safeSaveLS(true);gSt='er';gErr='Hors ligne (en file)';updDot();tt('Enregistré en file hors-ligne → envoi au retour','in');return false}gSt='sy';updDot();try{const body=JSON.stringify(Object.assign({},payload,{token:GS.token||'',user:S.u?.n||'App'}));const r=await fetch(GS.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!j.ok)throw new Error(j.error||'Erreur Apps Script');gSt='ok';gErr='';updDot();return j}catch(e){S.gsQ.push(payload);safeSaveLS(true);gSt='er';gErr=String(e.message||e);updDot();tt('File Sheets: '+gErr,'er');return false}}
+async function flushGsQ(){if(!hasGS()||!navigator.onLine||!S.gsQ.length)return true;const ops=[...S.gsQ];try{const r=await fetch(GS.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'batch',token:GS.token||'',ops})});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(j.ok){S.gsQ=[];safeSaveLS(true);return true}throw new Error(j.error||'Batch KO')}catch(e){gErr=String(e.message||e);gSt='er';updDot();return false}}
 async function pullGS(silent=true){if(gBusy||!navigator.onLine){if(hasGS()&&!navigator.onLine){gSt='er';gErr='Pas d\'internet';updDot()}return}if(!hasGS()&&!hasSheetId())return;gBusy=1;if(!silent){gSt='sy';updDot()}try{if(hasGS()){if(S.gsQ.length)await flushGsQ();const u=`${GS.url}${GS.url.includes('?')?'&':'?'}action=pull&token=${encodeURIComponent(GS.token||'')}&_=${Date.now()}`;const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!j.ok)throw new Error(j.error||'Erreur pull');applySheetTabs(j.tabs||{},silent);gSt='ok';gErr='';updDot()}else{const tabs={};const isSp=s=>{const t=String(s||'').toLowerCase();return!t||t.includes('epaisseur')||t.includes('épaisseur')||t.startsWith('total')||t.includes('stock toles')};const rT=await fetchCsvTab('TUBE');const tub=[];for(let i=1;i<rT.length;i++){const x=rT[i],ep=toNum(x[2]);if(!x[0]||!x[1]||isNaN(ep)||isSp(x[0]))continue;tub.push({_row:i+1,nuRaw:x[0].trim(),nu:nNu(x[0]),d:x[1].trim(),ep,q:toNum(x[3])||0,s:String(x[4]||'N').trim().toUpperCase().startsWith('B')?'blanc':'noir',pu:toNum(x[5])||0,pn:toNum(x[6])||0,obs:(x[7]||'').trim()})}if(tub.length)tabs.tub=tub;try{const rP=await fetchCsvTab('tube polissé'),tp=[];for(let i=1;i<rP.length;i++){const x=rP[i];if(!x[0]||isSp(x[0])||x[0].toLowerCase().includes('code article'))continue;tp.push({_row:i+1,code:x[0].trim(),emp:x[1]||'',type:x[2]||'Tube poli',nu:x[3]||'',d:x[4]||'',ep:toNum(x[5])||0,s:(x[6]||'N').trim().charAt(0),init:toNum(x[7])||0,ent:toNum(x[8])||0,sor:toNum(x[9])||0,q:toNum(x[10])||0,kgm:toNum(x[11])||0,pu:toNum(x[12])||0,pn:toNum(x[13])||0})}if(tp.length)tabs.tpol=tp}catch(e){}try{let rO;try{rO=await fetchCsvTab('TOLE')}catch(e){rO=await fetchCsvTab('TOLE ')}const tl=[];for(let i=1;i<rO.length;i++){const x=rO[i],L=toNum(x[0]),W=toNum(x[1]);if(isNaN(L)||isNaN(W)||L<=0||isSp(x[0]))continue;const nu=(x[2]||'304').trim(),ep=toNum(x[3])||0,q=toNum(x[4])||0,dn=nNu(nu)=='430'?7.71:(nNu(nu)=='316'?7.98:7.93),pu=toNum(x[5])||(L/1e3)*(W/1e3)*ep*dn;tl.push({_row:i+1,L,W,d:`${L}×${W}`,nu,ep,q,pu:+pu.toFixed(2),pn:+(toNum(x[6])||q*pu).toFixed(2),obs:(x[7]||'').trim()})}if(tl.length)tabs.tol=tl}catch(e){}try{const rN=await fetchCsvTab('TOLE NON CONFORME'),tn=[];for(let i=1;i<rN.length;i++){const x=rN[i],L=toNum(x[0]),W=toNum(x[1]);if(isNaN(L)||isNaN(W)||L<=0||isSp(x[0]))continue;const nu=(x[2]||'304').trim(),ep=toNum(x[3])||0,q=toNum(x[4])||0,dn=nNu(nu)=='430'?7.71:(nNu(nu)=='316'?7.98:7.93),pu=toNum(x[5])||(L/1e3)*(W/1e3)*ep*dn;tn.push({_row:i+1,L,W,d:`${L}×${W}`,nu,ep,q,pu:+pu.toFixed(2),pn:+(toNum(x[6])||q*pu).toFixed(2),cause:(x[7]||'').trim()})}tabs.tnc=tn}catch(e){}try{const rB=await fetchCsvTab('BOBINE REFENDUES'),br=[];for(let i=1;i<rB.length;i++){const x=rB[i];if((!x[0]&&!x[1])||isSp(x[0])||String(x[0]).toLowerCase()=='nuance')continue;br.push({_row:i+1,nu:(x[0]||'').trim(),d:(x[1]||'').trim(),ep:toNum(x[2])||0,kg:toNum(x[3])||0,obs:(x[4]||'').trim()})}tabs.bref=br}catch(e){}try{let rC;try{rC=await fetchCsvTab('SUIVI DES COMMANDES')}catch(e){rC=await fetchCsvTab('SUIVI DES COMMANDES ')}const cm=[];for(let i=1;i<rC.length;i++){const x=rC[i];if(!x.join('').trim()||String(x[0]||'').toLowerCase().includes('bl')||String(x[0]||'').toLowerCase().includes('pièce'))continue;cm.push({_row:i+1,bl:x[0]||'',dtCmd:x[1]||'',qte:x[2]||'',client:x[3]||'',des:x[4]||'',kg:x[5]||'',dtLiv:x[6]||'',st:x[7]||''})}tabs.cmd=cm}catch(e){}try{const rBb=await fetchCsvTab('STOCK BOBINE'),bb=[];for(let i=1;i<rBb.length;i++){const x=rBb[i],c=toNum(x[0]);if(isNaN(c)||!x[1])continue;const nf=String(x[5]||'304').trim();bb.push({_row:i+1,c,num:x[1].trim(),kg:toNum(x[2])||0,ep:toNum(x[3])||0,l:toNum(x[4])||0,nf,nu:nf.includes('430')?'430':(nf.includes('316')?'316':'304'),m:toNum(x[6])||0,de:toNum(x[7])||0,di:toNum(x[8])||508,ap:/apiram/i.test(x[1])})}if(bb.length)tabs.bob=bb}catch(e){}try{const rCn=await fetchCsvTab('CONSOMMABLE'),cn=[];for(let i=1;i<rCn.length;i++){const x=rCn[i];if(!x[2])continue;cn.push({id:i,_row:i+1,ref:(x[0]||'').trim(),cat:(x[1]||'csm').trim(),n:x[2].trim(),u:(x[3]||'pcs').trim(),q:toNum(x[4])||0,min:toNum(x[5])||5})}if(cn.length)tabs.con=cn}catch(e){}try{const rPd=await fetchCsvTab('PIECES DE RECHANGE'),pd=[];for(let i=1;i<rPd.length;i++){const x=rPd[i];if(!x[1])continue;pd.push({id:i,_row:i+1,ref:(x[0]||'').trim(),n:x[1].trim(),m:(x[2]||'Général').trim(),emp:(x[3]||'').trim(),u:(x[4]||'pcs').trim(),q:toNum(x[5])||0,min:toNum(x[6])||1,obs:(x[7]||'').trim()})}if(pd.length)tabs.pdr=pd}catch(e){}try{const rOu=await fetchCsvTab('OUTILLAGE'),ou=[];for(let i=1;i<rOu.length;i++){const x=rOu[i];if(!x[1])continue;ou.push({id:i,_row:i+1,ref:(x[0]||'').trim(),n:x[1].trim(),u:(x[2]||'pcs').trim(),q:toNum(x[3])||0,min:toNum(x[4])||1,emp:(x[5]||'').trim(),obs:(x[6]||'').trim()})}if(ou.length)tabs.out=ou}catch(e){}try{const rHu=await fetchCsvTab('LES HUILES'),hu=[];for(let i=1;i<rHu.length;i++){const x=rHu[i];if(!x[1])continue;hu.push({id:i,_row:i+1,ref:(x[0]||'').trim(),n:x[1].trim(),u:(x[2]||'L').trim(),q:toNum(x[3])||0,min:toNum(x[4])||5,emp:(x[5]||'').trim(),obs:(x[6]||'').trim()})}if(hu.length)tabs.hul=hu}catch(e){}applySheetTabs(tabs,silent);gSt='ro';gErr='Mode lecture seule CSV — déployez Code.gs pour écrire';updDot()}}catch(e){gSt='er';gErr=String(e.message||e);updDot();if(!silent)tt('Erreur Sheets: '+gErr,'er')}finally{gBusy=0}}
-function openGS(){const allow=!S.u||can('exp'),modeTxt=hasGS()?'Bidirectionnel (Lecture + Écriture Apps Script)':hasSheetId()?'Lecture seule CSV (déployez Code.gs pour écrire)':'Non configuré';om(`${ic('sheet',16)} Synchronisation Google Sheets (2 sens)`,`<div class='c ${hasGS()?'gn':'bl'} ks'><b>Statut :</b> ${modeTxt}${S.gsLast?`<br>Dernière sync : <b>${S.gsLast}</b>`:''}${S.gsQ.length?`<br><b style='color:var(--rd)'>${S.gsQ.length} modification(s) en file d'attente</b>`:''}${gErr?`<br><b style='color:var(--rd)'>Détail : ${E(gErr)}</b>`:''}</div>${allow?`<div class='f'><label>ID du Google Sheet</label><input id='gsid' value='${E(GS.sheetId||'')}'></div><div class='f'><label>URL Web App Apps Script (App → Sheets)</label><input id='gsurl' placeholder='https://script.google.com/macros/s/.../exec' value='${E(GS.url||'')}'></div><div class='f'><label>Token secret (optionnel — identique à Code.gs)</label><input id='gstok' placeholder='Laisser vide si non défini' value='${E(GS.token||'')}'></div><div class='g2'><button class='btn gn sm' onclick='saveGS()'>${ic('ok',14)} Enregistrer & Sync</button><button class='btn bl sm' onclick='pullGS(false)'>${ic('sync',14)} Lire Sheets</button></div><div class='g2'><button class='btn ol sm' onclick="window.open(sheetUrl(),'_blank')">${ic('ext',14)} Ouvrir Sheet</button><button class='btn ol sm' onclick='pushAllTubes()'>${ic('up',14)} Pousser (${S.gsQ.length})</button></div><div class='c ks'><b>Activer l'écriture App → Sheets :</b><br>1. Google Sheet → <b>Extensions → Apps Script</b>.<br>2. Collez <b>Code.gs</b> puis <b>Déployer → Application Web</b> (Moi / Tout le monde).<br>3. Collez l'URL <code>/exec</code> ci-dessus.</div><div class='g2'><button class='btn ol sm' onclick='cpInv()'>${ic('copy',14)} Lien équipe</button><button class='btn ol sm' onclick='dlBaked()'>${ic('dl',14)} index.html prêt</button></div>`:`<div class='c bl ks'>${ic('lock',13)} Configuration réservée aux utilisateurs ayant le droit <b>Export & Synchro Cloud</b>.</div><button class='btn bl sm bk' onclick='pullGS(false)'>${ic('sync',14)} Actualiser depuis Sheets</button>`}`)}
+function openGS(){const allow=!S.u||can('exp'),modeTxt=hasGS()?'Bidirectionnel (Lecture + Écriture Apps Script)':hasSheetId()?'Lecture seule CSV (déployez Code.gs pour écrire)':'Non configuré';om(`${ic('sheet',16)} Synchronisation Google Sheets (2 sens)`,`<div class='c ${hasGS()?'gn':'bl'} ks'><b>Statut :</b> ${modeTxt}${S.gsLast?`<br>Dernière sync : <b>${S.gsLast}</b>`:''}${S.gsQ.length?`<br><b style='color:var(--rd)'>${S.gsQ.length} modification(s) en file d'attente</b>`:''}${gErr?`<br><b style='color:var(--rd)'>Détail : ${E(gErr)}</b>`:''}</div>${allow?`<div class='f'><label>ID du Google Sheet</label><input id='gsid' value='${E(GS.sheetId||'')}'></div><div class='f'><label>URL Web App Apps Script (App → Sheets)</label><input id='gsurl' placeholder='https://script.google.com/macros/s/.../exec' value='${E(GS.url||'')}'></div><div class='f'><label>Token secret (optionnel — identique à Code.gs)</label><input id='gstok' type='password' placeholder='Laisser vide si non défini' value='${E(GS.token||'')}'></div><div class='g2'><button class='btn gn sm' onclick='saveGS()'>${ic('ok',14)} Enregistrer & Sync</button><button class='btn bl sm' onclick='pullGS(false)'>${ic('sync',14)} Lire Sheets</button></div><div class='g2'><button class='btn ol sm' onclick="window.open(sheetUrl(),'_blank')">${ic('ext',14)} Ouvrir Sheet</button><button class='btn ol sm' onclick='pushAllTubes()'>${ic('up',14)} Pousser (${S.gsQ.length})</button></div><div class='c ks'><b>Activer l'écriture App → Sheets :</b><br>1. Google Sheet → <b>Extensions → Apps Script</b>.<br>2. Collez <b>Code.gs</b> puis <b>Déployer → Application Web</b> (Moi / Tout le monde).<br>3. Collez l'URL <code>/exec</code> ci-dessus.</div><div class='g2'><button class='btn ol sm' onclick='cpInv()'>${ic('copy',14)} Lien équipe</button><button class='btn ol sm' onclick='dlBaked()'>${ic('dl',14)} index.html prêt</button></div>`:`<div class='c bl ks'>${ic('lock',13)} Configuration réservée aux utilisateurs ayant le droit <b>Export & Synchro Cloud</b>.</div><button class='btn bl sm bk' onclick='pullGS(false)'>${ic('sync',14)} Actualiser depuis Sheets</button>`}`)}
 async function saveGS(){if(S.u&&!can('exp'))return deny('exp');GS={sheetId:$('gsid').value.trim(),url:$('gsurl').value.trim(),token:$('gstok').value.trim()};localStorage.setItem(GK,JSON.stringify(GS));cm();tt('Sync Google Sheets...','in');await pullGS(false);RND()}
 async function pushAllTubes(){if(S.u&&!can('exp'))return deny('exp');if(!hasGS())return tt('Collez d\'abord l\'URL Apps Script (/exec)','er');if(!S.gsQ.length)return tt('Aucune modification en attente','in');const ok=await flushGsQ();tt(ok?'File envoyée vers Google Sheets !':'Erreur: '+gErr,ok?'gn':'er');openGS()}
 function buildInv(){const p=new URLSearchParams();if(hasSB()){p.set('sb',SB.url);p.set('k',SB.key)}if(GS.sheetId)p.set('sid',GS.sheetId);if(hasGS()){p.set('gs',GS.url);if(GS.token)p.set('gt',GS.token)}return`${location.origin}${location.pathname}?${p.toString()}`}
-function openCloud(){const allow=!S.u||can('exp');om(`${ic('cloud',16)} Cloud Supabase & Google Sheets`,`<div class='c ${cSt=='ok'?'gn':cSt=='er'?'rd':'bl'} ks'><b>Supabase :</b> ${cSt=='ok'?'En ligne':cSt=='er'?'Erreur':'Local'}${cErr?`<br><b style='color:var(--rd)'>${E(cErr)}</b>`:''}</div>${allow?`<div class='f'><label>Project URL Supabase</label><input id='sbu' placeholder='https://xxxx.supabase.co' value='${E(SB.url||'')}'></div><div class='f'><label>Clé API (anon / sb_publishable_...)</label><input id='sbk' placeholder='eyJhbGciOi... ou sb_publishable_...' value='${E(SB.key||'')}'></div><div class='g2'><button class='btn bl sm' onclick='saveSB()'>${ic('ok',14)} Connecter & Sync</button><button class='btn ol sm' onclick='pullCloud(false)'>${ic('sync',14)} Forcer Sync</button></div><div class='g2'><button class='btn gn sm' onclick='cm();openGS()'>${ic('sheet',14)} Google Sheets</button><button class='btn ol sm' onclick='dlSql()'>${ic('dl',14)} SQL Supabase</button></div>${(hasSB()||hasGS())?`<div class='g2'><button class='btn bl sm' onclick='cpInv()'>${ic('copy',14)} Copier lien</button><button class='btn ol sm' onclick='dlBaked()'>${ic('dl',14)} index.html Cloud</button></div>`:''}<button class='btn rd sm bk' onclick='clearSB()'>${ic('out',14)} Déconnecter Supabase</button>`:`<div class='c bl ks'>${ic('lock',13)} Paramètres Cloud réservés à l'Admin / profil autorisé.</div><button class='btn bl sm bk' onclick='pullCloud(false)'>${ic('sync',14)} Forcer la synchronisation</button>`}`)}
-async function saveSB(){if(S.u&&!can('exp'))return deny('exp');const url=$('sbu').value.trim().replace(/\/+$/,''),key=$('sbk').value.trim();if(!url||!key)return tt('Entrez URL et Clé API','er');SB={url,key};localStorage.setItem(CK,JSON.stringify(SB));cm();tt('Connexion Supabase...','in');await pullCloud(false);RND()}
-function clearSB(){if(S.u&&!can('exp'))return deny('exp');SB={url:'',key:''};localStorage.removeItem(CK);cSt='lo';cErr='';updDot();cm();tt('Supabase déconnecté','in');RND()}
+function exportBackupJson(){
+  if(S.u&&!can('exp'))return deny('exp');
+  migrateUserHashes(S.usr);
+  const snap={app:'MaghrebInox',ver:'1.0.28',exportedAt:new Date().toISOString(),by:S.u?.n||'Admin',data:{}};
+  KEYS.forEach(k=>snap.data[k]=S[k]);
+  dl(`maghrebinox_backup_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(snap,null,2),'application/json');
+  tt('Sauvegarde complète (.json) exportée !','gn');
+}
+function triggerRestoreJson(){
+  if(S.u&&!can('exp'))return deny('exp');
+  const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+  inp.onchange=async()=>{
+    const f=inp.files&&inp.files[0];if(!f)return;
+    try{
+      const j=JSON.parse(await f.text());
+      const src=j.data||j;
+      if(!src||!Array.isArray(src.bob)||!Array.isArray(src.usr))return tt('Fichier de sauvegarde invalide','er');
+      if(!confirm(`Restaurer la sauvegarde du ${j.exportedAt||'?'} ? Les données actuelles seront remplacées (un backup local sera gardé).`))return;
+      safeSaveLS(true);
+      KEYS.forEach(k=>{if(src[k]!==undefined)S[k]=src[k];});
+      migrateUserHashes(S.usr);
+      syncMe();sv(KEYS);cm();tt('Base restaurée avec succès !','gn');RND();
+    }catch(e){tt('Erreur lecture JSON: '+e.message,'er');}
+  };
+  inp.click();
+}
+async function sbAuthSignIn(){
+  if(!hasSB())return tt('Configurez d\'abord URL & Clé Supabase','er');
+  const em=($('sbEm')?.value||'').trim(),pw=($('sbPw')?.value||'').trim();
+  if(!em||!pw)return tt('Email et mot de passe Supabase Auth requis','er');
+  try{
+    const r=await fetch(`${SB.url}/auth/v1/token?grant_type=password`,{method:'POST',headers:{'apikey':SB.key,'Content-Type':'application/json'},body:JSON.stringify({email:em,password:pw})});
+    const j=await r.json();
+    if(!r.ok||!j.access_token)throw new Error(j.error_description||j.msg||'Auth échouée');
+    SB.jwt=j.access_token;SB.authEmail=em;localStorage.setItem(CK,JSON.stringify(SB));
+    tt('Session Supabase Auth (RLS) active !','gn');await pullCloud(false);openCloud();
+  }catch(e){tt('Supabase Auth: '+e.message,'er');}
+}
+function openCloud(){
+  const allow=!S.u||can('exp');
+  om(`${ic('cloud',16)} Cloud Supabase, Sécurité & Sauvegarde`,
+    `<div class='c ${cSt=='ok'?'gn':cSt=='er'?'rd':'bl'} ks'><b>Supabase :</b> ${cSt=='ok'?'En ligne (fusion sécurisée)':cSt=='er'?'Erreur':'Local'} • <b>Auth RLS :</b> ${SB.jwt?`<span style='color:var(--gn)'>JWT actif (${E(SB.authEmail||'')})</span>`:'Clé Anon/App'}<br><b>Protection :</b> SHA-256 salé • File SB: <b>${S.dirty.length}</b> • File GS: <b>${S.gsQ.length}</b>${S.lastBak?` • Backup: <b>${S.lastBak}</b>`:''}${cErr?`<br><b style='color:var(--rd)'>Détail : ${E(cErr)}</b>`:''}</div>`
+    +(allow?`<div class='f'><label>Project URL Supabase</label><input id='sbu' placeholder='https://xxxx.supabase.co' value='${E(SB.url||'')}'></div><div class='f'><label>Clé API (anon / sb_publishable_...)</label><input id='sbk' type='password' placeholder='eyJhbGciOi... ou sb_publishable_...' value='${E(SB.key||'')}'></div><div class='g2'><button class='btn bl sm' onclick='saveSB()'>${ic('ok',14)} Connecter & Sync</button><button class='btn ol sm' onclick='pullCloud(false)'>${ic('sync',14)} Forcer Sync</button></div>`
+      +`<details class='c' style='padding:8px'><summary class='ks' style='cursor:pointer;font-weight:700;color:var(--vi)'>${ic('lock',12)} Connexion Supabase Auth (JWT / RLS strict)</summary><div class='g2' style='margin-top:6px'><div class='f'><label>Email Supabase</label><input id='sbEm' value='${E(SB.authEmail||'')}'></div><div class='f'><label>Mot de passe</label><input id='sbPw' type='password'></div></div><button class='btn vi sm bk' style='margin-top:6px' onclick='sbAuthSignIn()'>${ic('shield',13)} Activer Session JWT (RLS)</button></details>`
+      +`<div class='g2'><button class='btn gn sm' onclick='exportBackupJson()'>${ic('dl',14)} Backup JSON</button><button class='btn ol sm' onclick='triggerRestoreJson()'>${ic('up',14)} Restaurer JSON</button></div>`
+      +`<div class='g2'><button class='btn gn sm' onclick='cm();openGS()'>${ic('sheet',14)} Google Sheets</button><button class='btn ol sm' onclick='dlSql()'>${ic('dl',14)} SQL RLS Complet</button></div>`
+      +`${(hasSB()||hasGS())?`<div class='g2'><button class='btn bl sm' onclick='cpInv()'>${ic('copy',14)} Copier lien</button><button class='btn ol sm' onclick='dlBaked()'>${ic('dl',14)} index.html Cloud</button></div>`:''}<button class='btn rd sm bk' onclick='clearSB()'>${ic('out',14)} Déconnecter Supabase</button>`
+    :`<div class='c bl ks'>${ic('lock',13)} Paramètres Cloud réservés à l'Admin / profil autorisé.</div><button class='btn bl sm bk' onclick='pullCloud(false)'>${ic('sync',14)} Forcer la synchronisation</button>`));
+}
+async function saveSB(){if(S.u&&!can('exp'))return deny('exp');const url=$('sbu').value.trim().replace(/\/+$/,''),key=$('sbk').value.trim();if(!url||!key)return tt('Entrez URL et Clé API','er');SB=Object.assign({},SB,{url,key});localStorage.setItem(CK,JSON.stringify(SB));cm();tt('Connexion Supabase...','in');await pullCloud(false);RND()}
+function clearSB(){if(S.u&&!can('exp'))return deny('exp');SB={url:'',key:'',jwt:'',authEmail:''};localStorage.removeItem(CK);cSt='lo';cErr='';updDot();cm();tt('Supabase déconnecté','in');RND()}
 function cpInv(){if(S.u&&!can('exp'))return deny('exp');const u=buildInv();navigator.clipboard?.writeText(u).then(()=>tt('Lien équipe copié (Supabase + Sheets) !')).catch(()=>prompt('Copiez ce lien :',u))}
-function dlSql(){if(S.u&&!can('exp'))return deny('exp');dl('supabase_setup.sql',`CREATE TABLE IF NOT EXISTS public.mi_store (k TEXT PRIMARY KEY, v JSONB NOT NULL, updated_by TEXT DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());\nGRANT USAGE ON SCHEMA public TO anon, authenticated;\nGRANT ALL ON TABLE public.mi_store TO anon, authenticated;\nALTER TABLE public.mi_store ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "mi_store_read_write" ON public.mi_store;\nCREATE POLICY "mi_store_read_write" ON public.mi_store FOR ALL TO public USING (true) WITH CHECK (true);\nNOTIFY pgrst, 'reload schema';`,'text/sql')}
-function dlBaked(){if(S.u&&!can('exp'))return deny('exp');let src='<!DOCTYPE html>\n'+document.documentElement.outerHTML;src=src.replace(/const DEFAULT_SB=\{[^}]*\};/,`const DEFAULT_SB=${JSON.stringify(SB)};`).replace(/const DEFAULT_GS=\{[^}]*\};/,`const DEFAULT_GS=${JSON.stringify(GS)};`);dl('index.html',src,'text/html');tt('index.html configuré téléchargé !')}
+function dlSql(){if(S.u&&!can('exp'))return deny('exp');dl('supabase_setup.sql',`-- Maghreb Inox — Supabase Schema + RLS + Auto-Backup History\nCREATE EXTENSION IF NOT EXISTS pgcrypto;\nCREATE TABLE IF NOT EXISTS public.mi_store (k TEXT PRIMARY KEY, v JSONB NOT NULL, version BIGINT NOT NULL DEFAULT 1, updated_by TEXT DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());\nCREATE TABLE IF NOT EXISTS public.mi_store_history (hist_id BIGSERIAL PRIMARY KEY, k TEXT NOT NULL, v JSONB NOT NULL, version BIGINT NOT NULL, updated_by TEXT DEFAULT '', archived_at TIMESTAMPTZ NOT NULL DEFAULT NOW());\nCREATE OR REPLACE FUNCTION public.mi_archive_store_change() RETURNS TRIGGER AS $$\nBEGIN\n  INSERT INTO public.mi_store_history(k,v,version,updated_by) VALUES (OLD.k,OLD.v,OLD.version,OLD.updated_by);\n  DELETE FROM public.mi_store_history WHERE hist_id IN (SELECT hist_id FROM public.mi_store_history WHERE k=OLD.k ORDER BY archived_at DESC OFFSET 30);\n  IF TG_OP='UPDATE' THEN NEW.version:=COALESCE(OLD.version,0)+1; NEW.updated_at:=NOW(); RETURN NEW; END IF;\n  RETURN OLD;\nEND; $$ LANGUAGE plpgsql SECURITY DEFINER;\nDROP TRIGGER IF EXISTS trg_mi_store_archive ON public.mi_store;\nCREATE TRIGGER trg_mi_store_archive BEFORE UPDATE OR DELETE ON public.mi_store FOR EACH ROW EXECUTE FUNCTION public.mi_archive_store_change();\nALTER TABLE public.mi_store ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.mi_store_history ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "mi_store_auth_rw" ON public.mi_store;\nCREATE POLICY "mi_store_auth_rw" ON public.mi_store FOR ALL TO authenticated USING (true) WITH CHECK (true);\n-- Si vous utilisez la connexion applicative sans Supabase Auth, décommentez la ligne suivante :\n-- CREATE POLICY "mi_store_anon_bridge" ON public.mi_store FOR ALL TO anon USING (true) WITH CHECK (true);\nGRANT USAGE ON SCHEMA public TO anon, authenticated;\nGRANT SELECT, INSERT, UPDATE ON public.mi_store TO anon, authenticated;\nGRANT SELECT ON public.mi_store_history TO authenticated;\nNOTIFY pgrst, 'reload schema';`,'text/sql')}
+function dlBaked(){if(S.u&&!can('exp'))return deny('exp');let src='<!DOCTYPE html>\n'+document.documentElement.outerHTML;src=src.replace(/const DEFAULT_SB=\{[^}]*\};/,`const DEFAULT_SB=${JSON.stringify({url:SB.url||'',key:SB.key||''})};`).replace(/const DEFAULT_GS=\{[^}]*\};/,`const DEFAULT_GS=${JSON.stringify(GS)};`);dl('index.html',src,'text/html');tt('index.html configuré téléchargé !')}
 
 /* ---- MATIÈRES PREMIÈRES (BOBINES) CRUD ---- */
 function editBobM(code){if(!can('mp'))return deny('mp');const b=S.bob.find(x=>x.c===code);if(!b)return;om(`Modifier Bobine #${b.c}`,`<div class='f'><label>N° Bobine</label><input id='bnm' value='${E(b.num)}'></div><div class='g3'><div class='f'><label>Nuance</label><input id='bnf' value='${E(b.nf)}'></div><div class='f'><label>Ép (mm)</label><input id='bep' type='number' step='0.1' value='${b.ep}'></div><div class='f'><label>Larg (mm)</label><input id='blg' type='number' value='${b.l}'></div></div><div class='g2'><div class='f'><label>Poids (kg)</label><input id='bkg' type='number' value='${b.kg}'></div><div class='f'><label>Longueur (m)</label><input id='bmt' type='number' value='${b.m}'></div></div><div class='g2'><div class='f'><label>Ø Ext (mm)</label><input id='bde' type='number' value='${b.de}'></div><div class='f'><label>Ø Int (mm)</label><input id='bdi' type='number' value='${b.di||508}'></div></div><button class='btn gn bk' onclick='saveBob(${code})'>${ic('ok',15)} Enregistrer les modifications</button>`)}
@@ -210,7 +470,7 @@ function drawPermsM(){
   const u=S.usr.find(x=>x.p===_ep.p);if(!u)return;
   const isAdmTarget=_ep.r==='adm';
   om(`${ic('key',16)} Permissions — ${E(u.n)}`,
-    `<div class='g2'><div class='f'><label>Nom d'utilisateur</label><input id='prUn' value='${E(u.uname||u.p)}'></div><div class='f'><label>Mot de passe</label><input id='prPw' value='${E(u.pw||(u.p+'mi'))}'></div></div>`+
+    `<div class='g2'><div class='f'><label>Nom d'utilisateur</label><input id='prUn' value='${E(u.uname||u.p)}'></div><div class='f'><label>Nouveau mot de passe (haché SHA-256)</label><input id='prPw' type='password' autocomplete='new-password' placeholder='Laisser vide pour conserver'></div></div>`+
     `<div class='g2'><div class='f'><label>Rôle principal</label><select id='prRole' onchange="setPRole(this.value)" ${u.p===S.u.p&&u.r==='adm'?'disabled':''}>${['adm','com','ach','mag','cq','op','cust'].map(rk=>`<option value='${rk}' ${_ep.r==rk?'selected':''}>${ROLE_LBL[rk]}</option>`).join('')}</select></div><div class='f'><label>Statut du compte</label><select id='prAct' ${u.p===S.u.p?'disabled':''}><option value='1' ${u.active!==false?'selected':''}>Activé</option><option value='0' ${u.active===false?'selected':''}>Désactivé</option></select></div></div>`+
     `<div class='f'><label>Libellé affiché (ex: Opérateur 6813)</label><input id='prLbl' value='${E(_ep.l)}' oninput='_ep.l=this.value'></div>`+
     `<div class='cr wrap'>
@@ -232,15 +492,19 @@ function togPerm(k){if(_ep.r==='adm')return tt('Le rôle Admin conserve tous les
 function savePerms(){
   if(!can('usr'))return deny('usr');
   const u=S.usr.find(x=>x.p===_ep.p);if(!u)return;
-  u.r=_ep.r;u.l=$('prLbl').value.trim()||ROLE_LBL[_ep.r];if($('prUn'))u.uname=$('prUn').value.trim()||u.uname||u.p;if($('prPw')&&$('prPw').value.trim())u.pw=$('prPw').value.trim();if($('prAct'))u.active=$('prAct').value==='1';
+  u.r=_ep.r;u.l=$('prLbl').value.trim()||ROLE_LBL[_ep.r];
+  if($('prUn'))u.uname=$('prUn').value.trim()||u.uname||u.p;
+  if($('prPw')&&$('prPw').value.trim()){u.pwHash=hashPw($('prPw').value.trim());delete u.pw;}
+  if($('prAct'))u.active=$('prAct').value==='1';
   u.perms=_ep.r==='adm'?[...ALL_P]:[..._ep.perms];
+  u._upd=new Date().toISOString();
   syncMe();
   lg(`Droits modifiés (${S.u.n}) : ${u.n} → ${u.l} (${u.perms.length}/${ALL_P.length})`);
   sv(['usr','log']);cm();tt(`Permissions mises à jour pour ${u.n}`,'gn');RND();
 }
-const isOnline=u=>!!(u&&(S.u&&u.p===u.p&&navigator.onLine)||(u.online&&u.lastSeen&&(Date.now()-Date.parse(u.lastSeen))<180000));
-const touchOnline=()=>{if(!S.u)return;const f=S.usr.find(x=>x.p===S.u.p);if(f){f.online=navigator.onLine;f.lastSeen=new Date().toISOString();localStorage.setItem(K,JSON.stringify(S));if(hasSB()&&navigator.onLine)pushCloud(['usr']);}};
-const tTh=()=>{S.th=S.th=='dark'?'light':'dark';sv();RND()},lo=()=>{if(S.u){const f=S.usr.find(x=>x.p===S.u.p);if(f){f.online=false;f.lastSeen=new Date().toISOString();sv(['usr']);}}S.u=null;sv();RND()};
+const isOnline=u=>!!(u&&((S.u&&u.p===S.u.p&&navigator.onLine)||(u.online&&u.lastSeen&&(Date.now()-Date.parse(u.lastSeen))<180000)));
+const touchOnline=()=>{if(!S.u)return;const f=S.usr.find(x=>x.p===S.u.p);if(f){f.online=navigator.onLine;f.lastSeen=new Date().toISOString();safeSaveLS(false);if(hasSB()&&navigator.onLine)pushCloud(['usr']);}};
+const tTh=()=>{S.th=S.th=='dark'?'light':'dark';sv();RND()},lo=()=>{if(S.u){const f=S.usr.find(x=>x.p===S.u.p);if(f){f.online=false;f.lastSeen=new Date().toISOString();sv(['usr']);}}S.u=null;S.sess=null;sv();RND()};
 setInterval(()=>{if(S.u)touchOnline()},45000);
 window.addEventListener('online',()=>{touchOnline();updDot();if(S.u&&hasSB())pullCloud(true);});
 window.addEventListener('offline',()=>{updDot();});
@@ -320,14 +584,25 @@ function li(p,w){
   const raw=(p??$('lp').value).trim(),ql=raw.toLowerCase(),qNum=raw.replace(/\s+/g,'');
   w=(w??$('lw').value).trim();
   if(!raw||!w)return tt('Nom d\'utilisateur et mot de passe requis','er');
+  const gk='mi_auth_guard',gd=JSON.parse(localStorage.getItem(gk)||'{"n":0,"until":0}');
+  if(gd.until&&Date.now()<gd.until){
+    const sec=Math.ceil((gd.until-Date.now())/1000);
+    return tt(`Trop de tentatives. Réessayez dans ${sec}s`,'er');
+  }
   const u=S.usr.find(x=>String(x.uname||'').toLowerCase()===ql||x.p===qNum||String(x.n||'').toLowerCase()===ql);
-  if(!u)return tt('Identifiant ou mot de passe incorrect','er');
+  if(!u||!verifyPw(u,w)){
+    gd.n=(gd.n||0)+1;
+    if(gd.n>=5){gd.until=Date.now()+60000;gd.n=0;}
+    localStorage.setItem(gk,JSON.stringify(gd));
+    return tt('Identifiant ou mot de passe incorrect','er');
+  }
   if(u.active===false)return tt('Compte désactivé par l\'Administrateur','er');
-  const expected=u.pw||(u.p+'mi');
-  if(w!==expected&&w.toLowerCase()!==expected.toLowerCase())return tt('Identifiant ou mot de passe incorrect','er');
-  if($('lrem')?.checked)localStorage.setItem('mi_saved_auth',JSON.stringify({u:raw,p:w}));
+  localStorage.removeItem(gk);
+  if($('lrem')?.checked)localStorage.setItem('mi_saved_auth',_remEnc({u:raw,p:w}));
   else if($('lrem'))localStorage.removeItem('mi_saved_auth');
-  u.online=true;u.lastSeen=new Date().toISOString();S.u=u;syncMe();S.tab='acc';S.admV='dir';sv(['usr']);tt('Bienvenue '+u.n);RND();
+  u.online=true;u.lastSeen=new Date().toISOString();u._upd=u.lastSeen;
+  S.sess={token:sha256Hex(u.p+'|'+Date.now()+'|'+Math.random()).slice(0,32),userP:u.p,at:Date.now(),exp:Date.now()+24*3600*1000};
+  S.u=u;syncMe();S.tab='acc';S.admV='dir';sv(['usr']);tt('Bienvenue '+u.n);RND();
   const uc=unreadNotifCount()+unreadChatCount();if(uc>0){playBeep();tt(`Vous avez ${uc} alerte(s) / message(s) non lu(s)`,'bl');}
   if(hasSB())pullCloud(true);if(hasGS()||hasSheetId())pullGS(true);
 }
@@ -417,6 +692,7 @@ async function mg(id,ok){
           if(x.out)return;
           const c=S.con.find(k=>k.id===x.id);
           if(c){c.q=Math.max(0,+(c.q-x.q).toFixed(2));x.out=true;if(!ks.includes('con'))ks.push('con');
+          recordMvt('CON',c.ref||c.id,c.n,'OUT',x.q,c.u,'OF',o.id,'Consommation production');
           lg(`${S.u.n}: Sortie Consom. ${o.id} → ${c.n} (-${x.q} ${c.u})`);
           extraGs.push({action:'adjustStock',tab:'con',row:c._row||0,ref:c.ref||'',name:c.n,setQty:c.q,obs:`Conso ${o.id} (-${x.q} ${c.u})`});}
         });
@@ -424,30 +700,34 @@ async function mg(id,ok){
       if(o&&o.prodType=='bref'){
         const brItem={nu:'304',d:o.des,ep:0,kg:+v.q||0,obs:`Issu de ${o.id}`,_row:0};
         S.bref.unshift(brItem);if(!ks.includes('bref'))ks.push('bref');
+        recordMvt('BREF',o.id,o.des,'IN',+v.q||0,'kg','OF',o.id,'Réception refendage (CQ OK)');
         gsPay={action:'addRow',tab:'bref',values:['304',o.des,0,+v.q||0,`Issu de ${o.id}`]};
         lg(`${S.u.n}: +${v.q} kg Refendue (${o.des})`);
       }else if(o&&o.prodType=='tol'){
         const tl=S.tol.find(x=>o.des.includes(x.d));
         if(tl){tl.q+=+v.q;tl.pn=+(tl.q*(tl.pu||0)).toFixed(2);if(tl._row)gsPay={action:'adjustStock',tab:'tol',row:tl._row,setQty:tl.q,obs:`Entrée ${o.id} (+${v.q}F)`};}
         else{const tlItem={id:Date.now(),_row:0,L:2000,W:1000,d:o.des,nu:'304',ep:1.5,q:+v.q,pu:23.8,pn:+(+v.q*23.8).toFixed(2),obs:`Issu de ${o.id}`};S.tol.unshift(tlItem);gsPay={action:'addRow',tab:'tol',values:[2000,1000,'304',1.5,+v.q,23.8,tlItem.pn,`Issu de ${o.id}`]};}
+        recordMvt('TOL',o.id,o.des,'IN',+v.q||0,'F','OF',o.id,'Réception tôles (CQ OK)');
         ks.push('tol');lg(`${S.u.n}: +${v.q} feuilles (${o.des})`);
       }else{
         const t=S.tub.find(x=>x.ref==v.ref);
         if(t){t.q+=+v.q;t.pn=+(t.q*(t.pu||0)).toFixed(2);ks.push('tub');gsPay={action:'adjustStock',tab:'tub',row:t._row||0,key:{nu:t.nu,d:t.d,ep:t.ep,s:t.s},setQty:t.q,obs:`Entrée ${o?o.id:v.id} (+${v.q} pcs)`}}
+        recordMvt('TUB',v.ref||v.id,v.des,'IN',+v.q||0,'pcs','OF',o?o.id:v.id,'Réception tubes (CQ OK)');
         lg(`${S.u.n}: +${v.q} ${v.ref}`);
       }
+      if(!ks.includes('mvt'))ks.push('mvt');
       if(hasGS())extraGs.forEach(p=>gsPost(p));
     }
   }else{
     if(v.st!='ATT_MAG')return;
     v.st=ok?'VALIDE':'REJETE';v.mag=S.u.n;
-    if(ok){const b=S.bob.find(x=>x.c==v.code);if(b){const o=b.kg||1;b.kg=Math.max(0,b.kg+(v.sens=='OUT'?-v.kg:+v.kg));b.m=Math.max(0,Math.round(b.m*(b.kg/o)));ks.push('bob')}gsPay={action:'adjustStock',tab:'bob',row:b._row||0,code:b.c,setQty:b.kg,m:b.m,de:b.de,obs:`Valid. ${v.id} (${v.sens=='OUT'?'Sortie':'Entrée'} ${v.kg}kg)`}}lg(`${S.u.n}: ${v.sens=='OUT'?'-':'+'}${v.kg}kg #${v.code}`)
+    if(ok){const b=S.bob.find(x=>x.c==v.code);if(b){const o=b.kg||1;b.kg=Math.max(0,b.kg+(v.sens=='OUT'?-v.kg:+v.kg));b.m=Math.max(0,Math.round(b.m*(b.kg/o)));ks.push('bob','mvt');recordMvt('MP','#'+b.c,`${b.nf} ${b.num}`,v.sens=='OUT'?'OUT':'IN',v.kg,'kg','STOCK',v.id,v.m||'Validation MP');}gsPay={action:'adjustStock',tab:'bob',row:b._row||0,code:b.c,setQty:b.kg,m:b.m,de:b.de,obs:`Valid. ${v.id} (${v.sens=='OUT'?'Sortie':'Entrée'} ${v.kg}kg)`}}lg(`${S.u.n}: ${v.sens=='OUT'?'-':'+'}${v.kg}kg #${v.code}`)
   }
   sv(ks);RND();
   if(gsPay&&hasGS()){const r=await gsPost(gsPay);tt(r&&r.ok?'Validé + mis à jour dans Google Sheets !':'Validé (en file Sheets)',r&&r.ok?'gn':'in')}else tt(ok?'Validé & synchronisé':'Refusé',ok?'ok':'er')
 }
 function mpM(c,sn){const b=S.bob.find(x=>x.c==c),im=can('mp');om(`${sn=='OUT'?'Sortie':'Entrée'} Bobine #${c}`,`<div class='ks'>${E(b.num)} • ${E(b.nf)} • Dispo: <b>${fN(b.kg)} kg</b></div><div class='f'><label>Poids (kg)</label><input id='mq' type='number' value='500' min='1'></div><div class='f'><label>Machine / Motif</label><input id='mm' value='${sn=='OUT'?'Refendeuse 797':'Arrivage'}'></div>${im?`<button class='btn bl bk' onclick="mpX(${c},'${sn}',1)">${ic('ok',15)} Autoriser immédiatement</button>`:`<div class='c rd ks'>${ic('lock',13)} Demande soumise au Magasinier / Admin.</div><button class='btn bl bk' onclick="mpX(${c},'${sn}',0)">${ic('up',15)} Envoyer demande MP</button>`}`)}
-function mpX(c,sn,dir){const kg=+$('mq').value,mo=$('mm').value||'Atelier',b=S.bob.find(x=>x.c==c);if(!(kg>0))return tt('Poids invalide','er');if(dir){if(!can('mp'))return deny('mp');const o=b.kg||1;b.kg=Math.max(0,b.kg+(sn=='OUT'?-kg:kg));b.m=Math.max(0,Math.round(b.m*(b.kg/o)));lg(`${S.u.n}: ${sn=='OUT'?'-':'+'}${kg}kg #${c}`);sv(['bob','log']);if(hasGS()){gsPost({action:'adjustStock',tab:'bob',row:b._row||0,code:b.c,setQty:b.kg,m:b.m,de:b.de,obs:`${sn=='OUT'?'Sortie':'Entrée'} ${kg}kg (${mo})`}).then(r=>{if(r&&r.ok)tt('STOCK BOBINE mis à jour dans Sheets !','gn')})}else tt('Stock mis à jour & synchronisé')}else{S.val.unshift({id:'V-'+String(S.val.length+1).padStart(2,'0'),ty:'MP',st:'ATT_MAG',dt:new Date().toISOString().slice(0,16).replace('T',' '),op:S.u.n,m:mo,code:c,des:`${sn=='OUT'?'Sortie':'Entrée'} #${c} (${b.nf})`,kg,sens:sn});lg(`Demande MP #${c} (${kg}kg) par ${S.u.n}`);sv(['val','log']);tt('Envoyé au Magasinier','in')}cm();RND()}
+function mpX(c,sn,dir){const kg=+$('mq').value,mo=$('mm').value||'Atelier',b=S.bob.find(x=>x.c==c);if(!(kg>0))return tt('Poids invalide','er');if(dir){if(!can('mp'))return deny('mp');const o=b.kg||1;b.kg=Math.max(0,b.kg+(sn=='OUT'?-kg:kg));b.m=Math.max(0,Math.round(b.m*(b.kg/o)));recordMvt('MP','#'+c,`${b.nf} ${b.num}`,sn=='OUT'?'OUT':'IN',kg,'kg','STOCK','',mo);lg(`${S.u.n}: ${sn=='OUT'?'-':'+'}${kg}kg #${c}`);sv(['bob','mvt','log']);if(hasGS()){gsPost({action:'adjustStock',tab:'bob',row:b._row||0,code:b.c,setQty:b.kg,m:b.m,de:b.de,obs:`${sn=='OUT'?'Sortie':'Entrée'} ${kg}kg (${mo})`}).then(r=>{if(r&&r.ok)tt('STOCK BOBINE mis à jour dans Sheets !','gn')})}else tt('Stock mis à jour & synchronisé')}else{S.val.unshift({id:'V-'+String(S.val.length+1).padStart(2,'0'),ty:'MP',st:'ATT_MAG',dt:new Date().toISOString().slice(0,16).replace('T',' '),op:S.u.n,m:mo,code:c,des:`${sn=='OUT'?'Sortie':'Entrée'} #${c} (${b.nf})`,kg,sens:sn});lg(`Demande MP #${c} (${kg}kg) par ${S.u.n}`);sv(['val','log']);tt('Envoyé au Magasinier','in')}cm();RND()}
 function subD(e){e.preventDefault();if(!can('decl'))return deny('decl');const m=$('dm').value,ref=$('dr').value,q=+$('dq').value||0,nc=$('dnc').value||'0',dec=$('ddc').value||'0',bc=+$('db').value||0,bk=+$('dbk').value||0,shf=$('dsh')?.value||'Jour',t=S.tub.find(x=>x.ref==ref),des=t?`${t.f} ${t.d} ×${t.ep} (${t.nu})`:($('ddes').value||'Production'),dt=new Date().toISOString().slice(0,10),vid='V-'+String(S.val.length+1).padStart(2,'0');S.rep.unshift({id:S.rep.length+1,valId:vid,st:'ATT_CQ',shift:shf,d1:dt,d2:dt,op:S.u.n,m,des,ep:t?String(t.ep):'',nu:t?t.nu:'',qte:q+' pcs',nc,dec});S.val.unshift({id:vid,ty:'PF',st:'ATT_CQ',dt:dt+' '+tm(),op:S.u.n,m,ref:t?t.ref:des,des,q,nc,dec});if(bc&&bk>0)S.val.unshift({id:'V-'+String(S.val.length+1).padStart(2,'0'),ty:'MP',st:'ATT_MAG',dt:dt+' '+tm(),op:S.u.n,m,code:bc,des:`Conso Bobine #${bc}`,kg:bk,sens:'OUT'});lg(`Rapport ${m} (${shf}): ${des} (${q}) → CQ`);sv(['rep','val','log']);tt('Rapport envoyé au Contrôle Qualité !','gn');S.tab='val';RND()}
 window._ofTmpCons=[];
 function mpOptsHtml(pt){
@@ -705,8 +985,8 @@ function freeDeclM(){
   if(!can('decl'))return deny('decl');
   om('Rédiger Rapport de Production → CQ',`<form onsubmit='subD(event);cm()'><div class='g2'><div class='f'><label>Machine</label><select id='dm'>${S.mac.map(x=>`<option value='${x.id}'>${x.id} — ${x.n}</option>`).join('')}</select></div><div class='f'><label>Équipe / Poste</label><select id='dsh'><option>Matin</option><option>Après-midi</option><option>Nuit</option></select></div></div><div class='f' style='margin-top:7px'><label>Référence Tube 6m</label><select id='dr'><option value=''>— Autre (797 / 311) —</option>${S.tub.map(t=>`<option value='${E(t.ref)}'>${E(t.ref)} (${E(t.f)} ${E(t.d)} ×${t.ep})</option>`).join('')}</select></div><div class='f' style='margin-top:7px'><label>Désignation libre</label><input id='ddes' placeholder='Ex: 1000×2000×1.2'></div><div class='g3' style='margin-top:7px'><div class='f'><label>Qté OK</label><input id='dq' type='number' value='50' min='0' required></div><div class='f'><label>NC</label><input id='dnc' value='0'></div><div class='f'><label>Déchets</label><input id='ddc' value='4 kg'></div></div><div class='g2' style='margin-top:7px'><div class='f'><label>Bobine MP</label><select id='db'><option value='0'>Aucune</option>${S.bob.map(b=>`<option value='${b.c}'>#${b.c} ${b.nf} (${fN(b.kg)}kg)</option>`).join('')}</select></div><div class='f'><label>Conso kg</label><input id='dbk' type='number' value='0' min='0'></div></div><button type='submit' class='btn bl bk' style='margin-top:10px'>${ic('up',15)} Soumettre au Contrôle Qualité</button></form>`);
 }
-function addUsrM(){if(!can('usr'))return deny('usr');om('Nouvel utilisateur (Admin)',`<div class='g2'><div class='f'><label>Nom complet</label><input id='un' placeholder='Ex: Ali Benmohamed'></div><div class='f'><label>Nom d'utilisateur</label><input id='uun' placeholder='Ex: ali.com'></div></div><div class='g2'><div class='f'><label>Mot de passe</label><input id='upw' placeholder='Définir mot de passe'></div><div class='f'><label>Téléphone (optionnel)</label><input id='up' type='tel' placeholder='0551234567'></div></div><div class='g2'><div class='f'><label>Rôle (profil initial)</label><select id='ur' onchange="if(!$('ul').dataset.ed)$('ul').value=ROLE_LBL[this.value]||''"><option value='com'>Commercial</option><option value='ach'>Acheteur</option><option value='op'>Opérateur</option><option value='mag'>Magasinier</option><option value='cq'>Contrôleur Qualité</option><option value='cust'>Personnalisé</option><option value='adm'>Direction / Admin (Tous droits)</option></select></div><div class='f'><label>Fonction affichée</label><input id='ul' value='Commercial' oninput="this.dataset.ed='1'" placeholder='Ex: Commercial, Acheteur...'></div></div><div class='f'><label>Statut</label><select id='uact'><option value='1'>Activé immédiatement</option><option value='0'>Désactivé</option></select></div><button class='btn bl bk' onclick='saveUsr()'>${ic('userP',15)} Créer & Configurer les droits</button>`)}
-function saveUsr(){if(!can('usr'))return deny('usr');const n=$('un').value.trim(),uname=($('uun')?.value||'').trim(),pw=($('upw')?.value||'').trim(),p=($('up')?.value||'').replace(/\s+/g,'')||String(Date.now()).slice(-10),r=$('ur').value,l=($('ul')?.value||'').trim()||ROLE_LBL[r]||r,active=$('uact')?.value!=='0';if(!n||!uname||!pw)return tt('Nom, nom d\'utilisateur et mot de passe requis','er');if(S.usr.some(x=>String(x.uname||'').toLowerCase()===uname.toLowerCase()||x.p===p))return tt('Identifiant ou numéro déjà existant','er');S.usr.push({p,n,r,l,uname,pw,active,perms:[...(ROLE_P[r]||[])]});lg(`Nouvel utilisateur: ${n} (${uname})`);sv(['usr','log']);cm();tt('Utilisateur créé');RND();if(r!=='adm')editPermsM(p)}
+function addUsrM(){if(!can('usr'))return deny('usr');om('Nouvel utilisateur (Admin)',`<div class='g2'><div class='f'><label>Nom complet</label><input id='un' placeholder='Ex: Ali Benmohamed'></div><div class='f'><label>Nom d'utilisateur</label><input id='uun' placeholder='Ex: ali.com'></div></div><div class='g2'><div class='f'><label>Mot de passe (SHA-256)</label><input id='upw' type='password' placeholder='Min. 4 caractères'></div><div class='f'><label>Téléphone (optionnel)</label><input id='up' type='tel' placeholder='0551234567'></div></div><div class='g2'><div class='f'><label>Rôle (profil initial)</label><select id='ur' onchange="if(!$('ul').dataset.ed)$('ul').value=ROLE_LBL[this.value]||''"><option value='com'>Commercial</option><option value='ach'>Acheteur</option><option value='op'>Opérateur</option><option value='mag'>Magasinier</option><option value='cq'>Contrôleur Qualité</option><option value='cust'>Personnalisé</option><option value='adm'>Direction / Admin (Tous droits)</option></select></div><div class='f'><label>Fonction affichée</label><input id='ul' value='Commercial' oninput="this.dataset.ed='1'" placeholder='Ex: Commercial, Acheteur...'></div></div><div class='f'><label>Statut</label><select id='uact'><option value='1'>Activé immédiatement</option><option value='0'>Désactivé</option></select></div><button class='btn bl bk' onclick='saveUsr()'>${ic('userP',15)} Créer & Configurer les droits</button>`)}
+function saveUsr(){if(!can('usr'))return deny('usr');const n=$('un').value.trim(),uname=($('uun')?.value||'').trim(),pw=($('upw')?.value||'').trim(),p=($('up')?.value||'').replace(/\s+/g,'')||String(Date.now()).slice(-10),r=$('ur').value,l=($('ul')?.value||'').trim()||ROLE_LBL[r]||r,active=$('uact')?.value!=='0';if(!n||!uname||pw.length<4)return tt('Nom, identifiant et mot de passe (≥4 car.) requis','er');if(S.usr.some(x=>String(x.uname||'').toLowerCase()===uname.toLowerCase()||x.p===p))return tt('Identifiant ou numéro déjà existant','er');S.usr.push({p,n,r,l,uname,pwHash:hashPw(pw),active,perms:[...(ROLE_P[r]||[])],_upd:new Date().toISOString()});lg(`Nouvel utilisateur: ${n} (${uname})`);sv(['usr','log']);cm();tt('Utilisateur créé (mot de passe chiffré SHA-256)','gn');RND();if(r!=='adm')editPermsM(p)}
 function delUsr(p){if(!can('usr'))return deny('usr');if(p==S.u.p)return tt('Impossible de supprimer votre compte actif','er');if(!confirm('Supprimer cet utilisateur ?'))return;S.usr=S.usr.filter(x=>x.p!==p);lg(`Utilisateur supprimé (${p})`);sv(['usr','log']);tt('Utilisateur supprimé','in');RND()}
 function cW(){
   const md=S.wm,dn=+($('wd')?.value||S.wD||7.93),q=Math.max(1,+$('wq')?.value||1);
@@ -2025,10 +2305,182 @@ function applyScan(){
   cm();RND();
 }
 
-const dl=(n,c,t='text/plain')=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:t}));a.download=n;a.click()},csv=(r,n)=>{if(S.u&&!can('exp'))return deny('exp');dl(n,'\uFEFF'+r.map(x=>x.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(';')).join('\n'),'text/csv;charset=utf-8')};
+const dl=(n,c,t='text/plain')=>{
+  if(window.AndroidBridge&&typeof window.AndroidBridge.saveAndShareFile==='function'){
+    window.AndroidBridge.saveAndShareFile(String(c),n,t);
+    tt('Export fichier : '+n,'gn');
+    return;
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:t}));a.download=n;a.click();
+},csv=(r,n)=>{if(S.u&&!can('exp'))return deny('exp');dl(n,'\uFEFF'+r.map(x=>x.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(';')).join('\n'),'text/csv;charset=utf-8')};
+
+/* ---- EXPORT EXCEL MULTI-ONGLETS (.xls SpreadsheetML) + RAPPORTS PDF + TABLEAU DE BORD ---- */
+function exportExcelWorkbook(filename,sheets){
+  if(S.u&&!can('exp'))return deny('exp');
+  const xe=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const wsXml=sheets.map(sh=>{
+    const name=xe(String(sh.name||'Sheet').replace(/[\\/?*\[\]:]/g,' ').slice(0,31));
+    const rowsXml=(sh.rows||[]).map((row,ri)=>'<Row>'+row.map(v=>{
+      const isNum=ri>0&&typeof v==='number'&&isFinite(v);
+      const st=ri===0?' ss:StyleID="hdr"':'';
+      return`<Cell${st}><Data ss:Type="${isNum?'Number':'String'}">${xe(v)}</Data></Cell>`;
+    }).join('')+'</Row>').join('');
+    return`<Worksheet ss:Name="${name}"><Table>${rowsXml}</Table></Worksheet>`;
+  }).join('');
+  const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<?mso-application progid="Excel.Sheet"?>\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="hdr"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#1E3A8A" ss:Pattern="Solid"/></Style></Styles>${wsXml}</Workbook>`;
+  dl(filename.endsWith('.xls')?filename:filename+'.xls',xml,'application/vnd.ms-excel;charset=utf-8');
+  tt('Classeur Excel exporté : '+filename,'gn');
+}
+function calcExecStats(){
+  const bk=S.bob.reduce((a,x)=>a+(+x.kg||0),0),k3=S.bob.filter(x=>x.nu=='304').reduce((a,x)=>a+(+x.kg||0),0),k4=S.bob.filter(x=>x.nu=='430').reduce((a,x)=>a+(+x.kg||0),0),k6=Math.max(0,bk-k3-k4);
+  const brKg=S.bref.reduce((a,x)=>a+(+x.kg||0),0);
+  const tq=S.tub.reduce((a,x)=>a+(+x.q||0),0),tKg=S.tub.reduce((a,x)=>a+(+x.q||0)*(+x.pu||0),0),tRup=S.tub.filter(x=>!x.q).length;
+  const tolQ=S.tol.reduce((a,x)=>a+(+x.q||0),0),tncQ=S.tnc.reduce((a,x)=>a+(+x.q||0),0);
+  const lowCon=S.con.filter(x=>x.q<=x.min).length,lowPdr=S.pdr.filter(x=>x.q<=x.min).length;
+  const ofTot=S.of.length,ofRun=S.of.filter(x=>x.st=='EN_COURS').length,ofCq=S.of.filter(x=>x.st=='ATT_CQ').length,ofDone=S.of.filter(x=>x.st=='TERMINE').length;
+  const kp=calcSmqKpis();
+  const achOpen=(S.ach||[]).filter(x=>x.st!='En Stock').length;
+  const mvtTot=(S.mvt||[]).length,clTot=(S.clients||[]).length;
+  return{bk,k3,k4,k6,brKg,tq,tKg,tRup,tolQ,tncQ,lowCon,lowPdr,ofTot,ofRun,ofCq,ofDone,kp,achOpen,mvtTot,clTot};
+}
+function execKpiDashboardHtml(){
+  const st=calcExecStats();
+  const p3=st.bk?Math.round(st.k3*100/st.bk):0,p4=st.bk?Math.round(st.k4*100/st.bk):0,p6=Math.max(0,100-p3-p4);
+  const ofPct=st.ofTot?Math.round(st.ofDone*100/st.ofTot):0;
+  return`<div class='c vi'>
+    <div class='fl'><div class='fr'><div class='ib sm vi'>${ic('layers',15)}</div><div><b style='font-size:11.8px'>Tableau de Bord Exécutif — Maghreb Inox</b><div class='ks'>Stock • Production • Qualité • Achats • Commercial</div></div></div><button class='btn vi sm' onclick='openReportsHub()'>${ic('dl',12)} Rapports</button></div>
+    <div class='g2' style='margin-top:8px'>
+      <div class='kp' style='padding:8px'><span class='ks'>Matières 1ères</span><div class='kv' style='font-size:14.5px;color:var(--bl)'>${fN((st.bk+st.brKg)/1e3,1)} t</div><div class='ks'>${S.bob.length} bob. • ${S.bref.length} ref.</div></div>
+      <div class='kp' style='padding:8px'><span class='ks'>Conformité CQ</span><div class='kv' style='font-size:14.5px;color:${st.kp.txConf>=95?'var(--gn)':'var(--rd)'}'>${st.kp.txConf}%</div><div class='ks'>FNC: ${st.kp.fncOpen} • Étalon: ${st.kp.txCal}%</div></div>
+      <div class='kp' style='padding:8px'><span class='ks'>Tubes & Tôles PF</span><div class='kv' style='font-size:14.5px'>${fN(st.tq)} / ${fN(st.tolQ)}</div><div class='ks'>${st.tRup} rupt. tubes • ${st.tncQ} NC</div></div>
+      <div class='kp' style='padding:8px'><span class='ks'>Ordres OF / Achats</span><div class='kv' style='font-size:14.5px;color:var(--gn)'>${st.ofDone}/${st.ofTot} OF</div><div class='ks'>${st.achOpen} achat(s) • ${st.mvtTot} mvts</div></div>
+    </div>
+    <div style='margin-top:8px;display:flex;flex-direction:column;gap:5px'>
+      <div><div class='fl ks'><span>Répartition MP par Nuance</span><span>304: <b>${p3}%</b> • 430: <b>${p4}%</b>${p6?` • 316: <b>${p6}%</b>`:''}</span></div><div style='height:7px;border-radius:99px;background:var(--el);overflow:hidden;display:flex;margin-top:3px'><div style='width:${p3}%;background:var(--bl)'></div><div style='width:${p4}%;background:var(--gn)'></div><div style='width:${p6}%;background:var(--vi)'></div></div></div>
+      <div><div class='fl ks'><span>Avancement Ordres OF</span><span><b>${ofPct}%</b> terminés (${st.ofRun} en cours, ${st.ofCq} att. CQ)</span></div><div style='height:7px;border-radius:99px;background:var(--el);overflow:hidden;margin-top:3px'><div style='width:${ofPct}%;height:100%;background:var(--gn)'></div></div></div>
+    </div>
+    <div class='g4' style='margin-top:8px'>
+      <button class='hb' onclick='printExecReportPdf()'>${ic('print',11)} PDF Dir.</button>
+      <button class='hb' onclick='exportFullExcel()'>${ic('dl',11)} Excel All</button>
+      <button class='hb' onclick='openAchatsM()'>${ic('tag',11)} Achats (${(S.ach||[]).length})</button>
+      <button class='hb' onclick='openMvtM()'>${ic('sync',11)} Mvts (${st.mvtTot})</button>
+    </div>
+  </div>`;
+}
+function exportFullExcel(){
+  const st=calcExecStats(),dt=new Date().toISOString().slice(0,10);
+  exportExcelWorkbook(`MaghrebInox_ERP_${dt}.xls`,[
+    {name:'Synthese_KPI',rows:[['Indicateur','Valeur','Unité','Détail'],['Stock Bobines Mères',+(st.bk/1000).toFixed(2),'t',`${S.bob.length} bobines`],['Stock Bobines Refendues',+(st.brKg/1000).toFixed(2),'t',`${S.bref.length} lots`],['Stock Tubes Finis',st.tq,'pcs',`${st.tRup} ruptures / ${Math.round(st.tKg)} kg`],['Stock Tôles',st.tolQ,'feuilles',`${st.tncQ} tôles NC`],['Ordres de Fabrication',st.ofTot,'OF',`${st.ofDone} terminés, ${st.ofRun} en cours`],['Taux Conformité CQ',st.kp.txConf,'%','Objectif ≥ 95%'],['Fiches NC Ouvertes',st.kp.fncOpen,'FNC','Zone NC'],['Étalonnage Instruments',st.kp.txCal,'%','FP10-SMQ'],['Commandes BL',S.cmd.length,'BL',`${st.kp.txLiv}% livrées`],['Achats en cours',st.achOpen,'BC',`${(S.ach||[]).length} total`],['Mouvements Stock',st.mvtTot,'mvts','Traçabilité unifiée']]},
+    {name:'Bobines_MP',rows:[['Code','N° Bobine','Nuance','Ép (mm)','Larg (mm)','Poids (kg)','Long (m)','ØExt'],...S.bob.map(b=>[b.c,b.num,b.nf,b.ep,b.l,b.kg,b.m,b.de])]},
+    {name:'Bobines_Refendues',rows:[['Nuance','Dimension','Ép (mm)','Poids (kg)','Obs'],...S.bref.map(b=>[b.nu,b.d,b.ep,b.kg,b.obs||''])]},
+    {name:'Tubes_PF',rows:[['Réf','Nuance','Forme','Dim','Ép','Qté','Surface','Pu (kg)','Net (kg)','Obs'],...S.tub.map(t=>[t.ref,t.nu,t.f,t.d,t.ep,t.q,t.s,t.pu||0,+(t.q*(t.pu||0)).toFixed(2),t.obs||''])]},
+    {name:'Toles_PF',rows:[['Format','Nuance','Ép','Qté (F)','Pu (kg)','Net (kg)','Obs'],...S.tol.map(t=>[t.d,t.nu,t.ep,t.q,t.pu||0,t.pn||0,t.obs||''])]},
+    {name:'Consommables',rows:[['Réf','Cat','Désignation','Qté','Unité','Min'],...S.con.map(c=>[c.ref||'',c.cat||'csm',c.n,c.q,c.u,c.min])]},
+    {name:'Pieces_Rechange',rows:[['Réf','Désignation','Machine','Empl.','Qté','Min','Unité'],...S.pdr.map(p=>[p.ref,p.n,p.m,p.emp,p.q,p.min,p.u])]},
+    {name:'Ordres_OF',rows:[['ID','Date','Machine','Type','Désignation','Cible','Opérateur','MP (kg)','Statut'],...S.of.map(o=>[o.id,o.dt,o.m,o.prodType||'tub',o.des,o.qCible,o.op,o.mpKg||0,o.st])]},
+    {name:'Controle_Qualite',rows:[['ID','Type','Plan','Date','Désignation','Machine','Qté/Kg','Statut','CQ'],...S.val.map(v=>[v.id,v.ty,cqPlanShort(cqTypeOfVal(v)),v.dt,v.des,v.m||'',v.q||v.kg||0,v.st,v.cq||''])]},
+    {name:'Fiches_NC',rows:[['ID','Type','Date','Réf','Désignation','Qté','Cause','Action','Statut'],...(S.fnc||[]).map(f=>[f.id,f.ty,f.dt,f.ref,f.des,f.q,f.cause,f.action,f.st])]},
+    {name:'Achats',rows:[['ID','Date','Fournisseur','Catégorie','Réf','Désignation','Qté','Unité','PU','Statut'],...(S.ach||[]).map(a=>[a.id,a.dt,a.frn,a.cat,a.ref,a.des,a.q,a.u,a.pu||0,a.st])]},
+    {name:'Clients_Offres',rows:[['Type','Réf','Date','Client','Désignation','Montant / Qté','Statut'],...(S.offres||[]).map(o=>['Offre FP04',o.num,o.dt,o.client,o.items||'',o.ttc||0,o.st]),...S.cmd.map(c=>['BL',c.bl,c.dtCmd,c.client,c.des,c.qte,c.st])]},
+    {name:'Mouvements_Stock',rows:[['ID','Date','Heure','Cat','Réf','Désignation','Sens','Qté','Unité','Source','Doc','Utilisateur','Note'],...(S.mvt||[]).map(m=>[m.id,m.dt,m.tm,m.cat,m.ref,m.des,m.sens,m.qty,m.unit,m.source,m.refDoc,m.by,m.note])]}
+  ]);
+}
+function printExecReportPdf(){
+  const st=calcExecStats(),dt=new Date().toISOString().slice(0,10);
+  const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Direction Générale & SMQ</div><div style='text-align:center'><h2>RAPPORT EXÉCUTIF & TABLEAU DE BORD</h2><b>Stock • Production • Qualité • Commercial • Achats</b></div><div style='text-align:right'>Date : <b>${dt}</b><br>Établi par : ${E(S.u?.n||'Direction')}</div></div>`
+    +`<table><thead><tr><th>Domaine</th><th>Indicateur Clé</th><th>Valeur</th><th>État / Observations</th></tr></thead><tbody>`
+    +`<tr><td><b>Matières 1ères</b></td><td>Bobines Mères + Refendues</td><td><b>${fN((st.bk+st.brKg)/1e3,2)} t</b></td><td>${S.bob.length} bobines (304: ${fN(st.k3)} kg, 430: ${fN(st.k4)} kg) + ${S.bref.length} refendues</td></tr>`
+    +`<tr><td><b>Produits Finis</b></td><td>Tubes Inox & Tôles</td><td><b>${fN(st.tq)} tubes • ${fN(st.tolQ)} tôles</b></td><td>${st.tRup} rupture(s) tubes • ${st.tncQ} tôles NC • ${fN(st.tKg,1)} kg tubes</td></tr>`
+    +`<tr><td><b>Maintenance & Atelier</b></td><td>Consommables / PDR / Outillage / Huiles</td><td><b>${S.con.length+S.pdr.length+S.out.length+S.hul.length} réf.</b></td><td>${st.lowCon} consommables bas • ${st.lowPdr} PDR seuil bas</td></tr>`
+    +`<tr><td><b>Production (FP08)</b></td><td>Ordres de Fabrication (OF)</td><td><b>${st.ofDone}/${st.ofTot} terminés</b></td><td>${st.ofRun} en cours • ${st.ofCq} en attente CQ • ${S.mac.filter(x=>x.st=='Marche').length}/${S.mac.length} machines actives</td></tr>`
+    +`<tr><td><b>Qualité (FP10)</b></td><td>Taux Conformité & Métrologie</td><td><b>${st.kp.txConf}%</b> (Obj ≥95%)</td><td>${st.kp.fncOpen} FNC ouvertes • ${st.kp.txCal}% instruments étalonnés (${st.kp.eqCal}/${st.kp.eqTot})</td></tr>`
+    +`<tr><td><b>Commercial (FP04)</b></td><td>Offres Proforma & Commandes BL</td><td><b>${st.kp.offTot} offres • ${S.cmd.length} BL</b></td><td>Conversion offres: ${st.kp.txOff}% • Livraison BL: ${st.kp.txLiv}%</td></tr>`
+    +`<tr><td><b>Achats & Traçabilité</b></td><td>Bons d'Achat & Mouvements Stock</td><td><b>${(S.ach||[]).length} achats • ${st.mvtTot} mvts</b></td><td>${st.achOpen} achat(s) en attente réception</td></tr>`
+    +`</tbody></table>`
+    +`<div class='box'><b>Derniers Mouvements Stock & Production (15 récents) :</b><table><thead><tr><th>Date</th><th>Cat.</th><th>Sens</th><th>Désignation</th><th>Qté</th><th>Source</th><th>Par</th></tr></thead><tbody>${(S.mvt||[]).slice(0,15).map(m=>`<tr><td>${E(m.dt)} ${E(m.tm)}</td><td>${E(m.cat)}</td><td><b>${E(m.sens)}</b></td><td>${E(m.des)}</td><td>${m.qty} ${E(m.unit)}</td><td>${E(m.source)} ${E(m.refDoc)}</td><td>${E(m.by)}</td></tr>`).join('')||'<tr><td colspan="7">Aucun mouvement enregistré.</td></tr>'}</tbody></table></div>`
+    +`<div class='sig'><div>Direction Générale<br><br></div><div>Responsable Qualité (SMQ)<br><br></div><div>Responsable Logistique / Stock<br><br></div></div>`;
+  printHtmlDoc(h,'Rapport-Executif-MaghrebInox-'+dt);
+}
+function openReportsHub(){
+  const st=calcExecStats();
+  om(`${ic('layers',16)} Centre de Rapports (PDF & Excel)`,
+    `<div class='c bl ks'><b>Export unifié (Android + Web) :</b> Générez vos classeurs <b>Excel (.xls)</b> multi-onglets ou vos rapports officiels <b>PDF A4</b> prêts à imprimer ou partager.</div>`
+    +`<div class='g2'><button class='btn bl bk' onclick='printExecReportPdf()'>${ic('print',14)} Rapport Exécutif PDF</button><button class='btn gn bk' onclick='exportFullExcel()'>${ic('dl',14)} Excel ERP Complet</button></div>`
+    +`<div class='st' style='margin-top:6px'><span>Exports Ciblés par Module</span></div>`
+    +`<div class='g2'>`
+    +`<button class='btn ol sm' onclick="exportExcelWorkbook('Stock_MaghrebInox.xls',[{name:'Bobines_MP',rows:[['Code','N°','Nuance','Ep','Larg','Kg','Long'],...S.bob.map(b=>[b.c,b.num,b.nf,b.ep,b.l,b.kg,b.m])]},{name:'Tubes',rows:[['Ref','Nu','Forme','Dim','Ep','Qte','Kg'],...S.tub.map(t=>[t.ref,t.nu,t.f,t.d,t.ep,t.q,+(t.q*(t.pu||0)).toFixed(2)])]},{name:'Toles',rows:[['Format','Nu','Ep','Qte','Kg'],...S.tol.map(t=>[t.d,t.nu,t.ep,t.q,t.pn||0])]}])">${ic('dl',12)} Excel Stock</button>`
+    +`<button class='btn ol sm' onclick="printDailyStockReport('PF')">${ic('print',12)} PDF Stock PF</button>`
+    +`<button class='btn ol sm' onclick="printDailyStockReport('MP')">${ic('print',12)} PDF Stock MP</button>`
+    +`<button class='btn ol sm' onclick="exportExcelWorkbook('Production_Qualite.xls',[{name:'Ordres_OF',rows:[['ID','Date','Machine','Produit','Cible','Op','MP kg','Statut'],...S.of.map(o=>[o.id,o.dt,o.m,o.des,o.qCible,o.op,o.mpKg||0,o.st])]},{name:'Controles_CQ',rows:[['ID','Plan','Date','Produit','Statut','CQ'],...S.val.map(v=>[v.id,cqPlanShort(cqTypeOfVal(v)),v.dt,v.des,v.st,v.cq||''])]},{name:'Fiches_NC',rows:[['ID','Date','Ref','Produit','Cause','Statut'],...(S.fnc||[]).map(f=>[f.id,f.dt,f.ref,f.des,f.cause,f.st])]}])">${ic('dl',12)} Excel Prod + CQ</button>`
+    +`<button class='btn ol sm' onclick="exportExcelWorkbook('Mouvements_Achats.xls',[{name:'Mouvements',rows:[['ID','Date','Cat','Sens','Des','Qte','U','Source','Doc','Par'],...(S.mvt||[]).map(m=>[m.id,m.dt,m.cat,m.sens,m.des,m.qty,m.unit,m.source,m.refDoc,m.by])]},{name:'Achats',rows:[['ID','Date','Fournisseur','Cat','Des','Qte','U','PU','Statut'],...(S.ach||[]).map(a=>[a.id,a.dt,a.frn,a.cat,a.des,a.q,a.u,a.pu||0,a.st])]}])">${ic('dl',12)} Excel Mvts/Achats</button>`
+    +`<button class='btn ol sm' onclick='exportBackupJson()'>${ic('cloud',12)} Backup JSON</button>`
+    +`</div>`
+    +`<div class='c ks' style='margin-top:4px'><b>Google Sheets :</b> ${hasGS()?'Connecté 2-sens':'Mode CSV'} • <b>Supabase :</b> ${hasSB()?'Connecté':'Local'} • <b>Mouvements :</b> ${st.mvtTot}</div>`);
+}
+
+/* ---- MODULE ACHATS & FOURNISSEURS (LIÉ AU CQ ENG 58 + STOCK) ---- */
+function openAchatsM(){
+  const list=S.ach||[],canAch=can('mp')||can('pdr')||can('cons');
+  om(`${ic('tag',16)} Achats & Approvisionnements (${list.length})`,
+    `<div class='fl ks'><span>Fournisseurs → Commande → Réception CQ → Stock</span>${canAch?`<button class='btn bl sm' onclick='achatM(-1)'>${ic('plus',12)} Nouvel Achat</button>`:''}</div>`
+    +(list.length?list.map((a,i)=>`<div class='c ${a.st=='En Stock'?'gn':a.st=='Reçu → CQ'?'bl':''}' style='padding:8px'><div class='fl'><b style='font-size:11px'>${E(a.id)} • ${E(a.frn)}</b><span class='bg ${a.st=='En Stock'?'b-gn':a.st=='Reçu → CQ'?'b-bl':'b-sv'}'>${E(a.st)}</span></div><div style='font-size:11px;font-weight:700;margin-top:3px'>${E(a.des)}</div><div class='ks'>${E(a.dt)} • Cat: <b>${E(a.cat)}</b> • Qté: <b>${a.q} ${E(a.u)}</b>${a.pu?` • Total: <b>${fN(a.q*a.pu,0)} DA</b>`:''}</div>${canAch&&a.st!='En Stock'?`<div class='fr' style='margin-top:5px'><button class='btn gn sm' onclick='receiveAchat(${i})'>${ic('shield',12)} Réceptionner → CQ</button><button class='hb ic-o' onclick='achatM(${i})'>${ic('edit',12)}</button></div>`:''}</div>`).join(''):`<div class='c ks'>Aucun bon d'achat enregistré. Créez un achat MP, Consommable ou PDR pour alimenter le circuit CQ → Stock.</div>`));
+}
+function achatM(idx){
+  if(!(can('mp')||can('pdr')||can('cons')))return deny('mp');
+  const a=idx>=0?S.ach[idx]:{frn:'',cat:'MP',ref:'',des:'',q:1000,u:'kg',pu:0,st:'Commandé',dt:new Date().toISOString().slice(0,10)};
+  om(idx>=0?`Modifier ${a.id}`:'Nouveau Bon d\'Achat',
+    `<div class='g2'><div class='f'><label>Fournisseur</label><input id='aFrn' value='${E(a.frn)}' placeholder='Ex: APIRAM / Outokumpu'></div><div class='f'><label>Catégorie</label><select id='aCat'>${['MP','CONSOMMABLE','PDR','OUTILLAGE','HUILES'].map(c=>`<option ${a.cat==c?'selected':''}>${c}</option>`).join('')}</select></div></div>`
+    +`<div class='f'><label>Désignation / Nuance / Dimensions</label><input id='aDes' value='${E(a.des)}' placeholder='Ex: Bobine Inox 304 1.5×1000mm'></div>`
+    +`<div class='g3'><div class='f'><label>Quantité</label><input id='aQ' type='number' step='0.1' value='${a.q}'></div><div class='f'><label>Unité</label><input id='aU' value='${E(a.u)}'></div><div class='f'><label>PU (DA)</label><input id='aPu' type='number' value='${a.pu||0}'></div></div>`
+    +`<div class='g2'><div class='f'><label>Référence</label><input id='aRef' value='${E(a.ref)}' placeholder='BC-2026-...'></div><div class='f'><label>Date</label><input id='aDt' type='date' value='${E(a.dt)}'></div></div>`
+    +`<button class='btn bl bk' onclick='saveAchat(${idx})'>${ic('ok',14)} Enregistrer Achat</button>`);
+}
+function saveAchat(idx){
+  if(!(can('mp')||can('pdr')||can('cons')))return deny('mp');
+  if(!Array.isArray(S.ach))S.ach=[];
+  const frn=($('aFrn')?.value||'').trim(),des=($('aDes')?.value||'').trim(),q=+($('aQ')?.value||0);
+  if(!frn||!des||!(q>0))return tt('Fournisseur, désignation et quantité requis','er');
+  const rec={cat:$('aCat').value,frn,ref:($('aRef')?.value||'').trim(),des,q,u:($('aU')?.value||'kg').trim(),pu:+($('aPu')?.value||0),dt:$('aDt')?.value||new Date().toISOString().slice(0,10),_upd:new Date().toISOString()};
+  if(idx>=0){Object.assign(S.ach[idx],rec);}
+  else{const id='ACH-'+String(S.ach.length+1).padStart(3,'0');S.ach.unshift(Object.assign({id,st:'Commandé',by:S.u.n},rec));lg(`Achat ${id}: ${frn} — ${des} (${q} ${rec.u})`);}
+  sv(['ach','log']);tt('Bon d\'achat enregistré','gn');openAchatsM();
+}
+function receiveAchat(idx){
+  if(!(can('mp')||can('pdr')||can('cons')))return deny('mp');
+  const a=S.ach[idx];if(!a)return;
+  a.st='Reçu → CQ';a.dtRec=new Date().toISOString().slice(0,10);a._upd=new Date().toISOString();
+  const vid='CQ-ACH-'+String(S.val.length+1).padStart(3,'0');
+  S.val.unshift({id:vid,ty:'CQ',planType:a.cat=='MP'?'MP':'TUB',st:'ATT_CQ',dt:a.dtRec,op:S.u.n,m:`Réception ${a.frn}`,des:`${a.id} — ${a.des}`,q:a.cat=='MP'?0:a.q,kg:a.cat=='MP'?a.q:0,nc:0,dec:0,qcp:{},_upd:new Date().toISOString()});
+  recordMvt(a.cat,a.ref||a.id,a.des,'IN',a.q,a.u,'ACHAT',a.id,`Réception fournisseur ${a.frn} → CQ ${vid}`);
+  pushNotif('cq',['cq','adm'],`Réception Achat ${a.id}`,`${a.des} (${a.frn}) en attente de contrôle qualité (${vid})`,true);
+  lg(`Réception Achat ${a.id} → Contrôle Qualité (${vid})`);
+  sv(['ach','val','mvt','log']);tt(`Réceptionné → envoyé au Contrôle Qualité (${vid})`,'gn');openAchatsM();
+}
+
+/* ---- ANNUAIRE CLIENTS (LIÉ AUX OFFRES FP04 & BL) ---- */
+function openClientsM(){
+  const list=S.clients||[];
+  om(`${ic('users',16)} Clients & Comptes (${list.length})`,
+    `<div class='fl ks'><span>Synchronisé Supabase • Lié aux Proformas & BL</span>${can('pro')?`<button class='btn gn sm' onclick='cm();openProformaM()'>${ic('plus',12)} Proforma</button>`:''}</div>`
+    +(list.length?list.map(c=>{
+      const nOff=(S.offres||[]).filter(o=>String(o.client||'').toLowerCase()===String(c.nom||'').toLowerCase()).length;
+      const nBl=S.cmd.filter(o=>String(o.client||'').toLowerCase()===String(c.nom||'').toLowerCase()).length;
+      return`<div class='c' style='padding:8px'><div class='fl'><b style='font-size:11.2px'>${E(c.nom)}</b><div class='fr'><span class='bg b-bl'>${nOff} Offre(s)</span><span class='bg b-gn'>${nBl} BL</span></div></div><div class='ks' style='margin-top:3px'>${E(c.adr||'')} ${c.tel?`• Tél: ${E(c.tel)}`:''}</div><div class='ks'>NIF: <b>${E(c.nif||'-')}</b> • RC: <b>${E(c.rc||'-')}</b> • NIC: ${E(c.nic||'-')}</div></div>`;
+    }).join(''):`<div class='c ks'>Aucun client enregistré. Les fiches clients s'enregistrent automatiquement depuis la Facture Proforma.</div>`));
+}
+
+/* ---- JOURNAL UNIFIÉ DES MOUVEMENTS STOCK (STOCK ↔ OF ↔ CQ ↔ ACHATS) ---- */
+function openMvtM(flt){
+  const f=flt||'ALL',all=S.mvt||[];
+  const list=all.filter(m=>f=='ALL'||m.sens==f||m.source==f);
+  om(`${ic('sync',16)} Mouvements Stock (${list.length}/${all.length})`,
+    `<div class='cr wrap' style='margin-bottom:6px'>${[['ALL','Tous'],['IN','Entrées (+)'],['OUT','Sorties (-)'],['OF','Production OF'],['ACHAT','Achats']].map(([k,l])=>`<button class='ch ${f==k?'on':''}' onclick="openMvtM('${k}')">${l}</button>`).join('')}</div>`
+    +(can('exp')&&list.length?`<button class='btn ol sm bk' style='margin-bottom:6px' onclick="exportExcelWorkbook('Mouvements_Stock.xls',[{name:'Mouvements',rows:[['ID','Date','Heure','Cat','Réf','Désignation','Sens','Qté','Unité','Source','Doc','Par','Note'],...list.map(m=>[m.id,m.dt,m.tm,m.cat,m.ref,m.des,m.sens,m.qty,m.unit,m.source,m.refDoc,m.by,m.note])]}])">${ic('dl',13)} Exporter Mouvements (Excel)</button>`:'')
+    +(list.length?list.slice(0,60).map(m=>`<div class='c ${m.sens=='IN'?'gn':m.sens=='OUT'?'rd':''}' style='padding:7px 9px'><div class='fl'><div class='fr'><span class='bg ${m.sens=='IN'?'b-gn':m.sens=='OUT'?'b-rd':'b-bl'}'>${m.sens=='IN'?'+ ENT':m.sens=='OUT'?'− SOR':'ADJ'}</span><b style='font-size:10.8px'>${E(m.des)}</b></div><span class='bg b-sv'>${E(m.cat)}</span></div><div class='ks' style='margin-top:2px'><b>${m.qty} ${E(m.unit)}</b> • ${E(m.dt)} ${E(m.tm)} • ${E(m.by)} • Source: <b>${E(m.source)} ${E(m.refDoc)}</b></div>${m.note?`<div class='ks'>${E(m.note)}</div>`:''}</div>`).join(''):`<div class='c ks'>Aucun mouvement enregistré dans cette catégorie.</div>`));
+}
 let defP=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();defP=e});
 const pwa=()=>om('Installer sur Android & iPhone',`<div style='background:#FFF;border-radius:12px;padding:10px;text-align:center'><img src='${IMG.logo}' style='height:44px'></div>${defP?`<button class='btn bl bk' onclick='defP.prompt();defP=null;cm()'>${ic('phone',15)} Installer maintenant</button>`:''}<div class='c ks'><b>Android (Chrome) :</b> Menu <b>⋮</b> → <b>Installer l'application</b>.<br><b>iPhone (Safari) :</b> Bouton <b>Partager</b> → <b>Sur l'écran d'accueil</b>.</div><div class='g2'><button class='btn ol sm' onclick='cm();openCloud()'>${ic('cloud',14)} Supabase</button><button class='btn gn sm' onclick='cm();openGS()'>${ic('sheet',14)} Sheets</button></div>`);
-const adjC=(id,d)=>{if(!can('cons'))return deny('cons');const c=S.con.find(x=>x.id==id);c.q=Math.max(0,c.q+d);lg(`${S.u.n}: ${c.n} (${d>0?'+':''}${d})`);sv(['con','log']);if(hasGS())gsPost({action:'adjustStock',tab:'con',row:c._row||0,ref:c.ref||'',name:c.n,setQty:c.q});RND()},tM=id=>{if(!can('mac'))return deny('mac');const x=S.mac.find(m=>m.id==id);x.st=x.st=='Marche'?'Arrêt':'Marche';lg(`${S.u.n}: Machine ${id} → ${x.st}`);sv(['mac','log']);RND()},rst=()=>{if(S.u&&S.u.r!='adm')return tt('Réservé à Admin','er');if(confirm('Réinitialiser les données locales ?')){S=mk();sv();RND();tt('Réinitialisé','in')}};
+const adjC=(id,d)=>{if(!can('cons'))return deny('cons');const c=S.con.find(x=>x.id==id);c.q=Math.max(0,c.q+d);recordMvt('CON',c.ref||c.id,c.n,d>0?'IN':'OUT',Math.abs(d),c.u,'STOCK','','Ajustement rapide');lg(`${S.u.n}: ${c.n} (${d>0?'+':''}${d})`);sv(['con','mvt','log']);if(hasGS())gsPost({action:'adjustStock',tab:'con',row:c._row||0,ref:c.ref||'',name:c.n,setQty:c.q});RND()},tM=id=>{if(!can('mac'))return deny('mac');const x=S.mac.find(m=>m.id==id);x.st=x.st=='Marche'?'Arrêt':'Marche';lg(`${S.u.n}: Machine ${id} → ${x.st}`);sv(['mac','log']);RND()},rst=()=>{if(S.u&&S.u.r!='adm')return tt('Réservé à Admin','er');if(confirm('Réinitialiser les données locales ?')){S=mk();sv();RND();tt('Réinitialisé','in')}};
 let srO={sqi:false,rqi:false};
 const srCfg=()=>{
   if(!S.u)return null;
@@ -2214,13 +2666,14 @@ function accCustom(){
   const rm=roleMeta(S.u.r),up=getPerms(S.u);
   const qas=[];
   if(can('pro'))qas.push(`<div class='qa' onclick="go('pds');setTimeout(openProformaM,80)"><div class='ib sm gn'>${ic('tag',15)}</div>Proforma</div>`);
+  else if(S.u.r=='ach')qas.push(`<div class='qa' onclick='openAchatsM()'><div class='ib sm bl'>${ic('tag',15)}</div>Achats</div>`);
   else qas.push(`<div class='qa' onclick="go('pds')"><div class='ib sm bl'>${ic('scale',15)}</div>Poids</div>`);
-  if(can('cmd'))qas.push(`<div class='qa' onclick="S.tab='rap';S.ps='cmd';RND()"><div class='ib sm gn'>${ic('truck',15)}</div>Commandes</div>`);
-  if(can('mp')||can('pf_edit'))qas.push(`<div class='qa' onclick="goCat('pf')"><div class='ib sm bl'>${ic('box',15)}</div>Stock</div>`);
-  if(can('pdr')||can('cons'))qas.push(`<div class='qa' onclick="goCat('pdr')"><div class='ib sm rd'>${ic('wrench',15)}</div>PDR/Outils</div>`);
+  if(can('cmd'))qas.push(`<div class='qa' onclick='openClientsM()'><div class='ib sm gn'>${ic('users',15)}</div>Clients</div>`);
+  if(can('mp')||can('pf_edit'))qas.push(`<div class='qa' onclick='openAchatsM()'><div class='ib sm bl'>${ic('tag',15)}</div>Achats</div>`);
+  if(can('exp'))qas.push(`<div class='qa' onclick='openReportsHub()'><div class='ib sm vi'>${ic('dl',15)}</div>Rapports</div>`);
   if(can('qr'))qas.push(`<div class='qa' onclick='openScanner()'><div class='ib sm vi'>${ic('qr',15)}</div>Scanner</div>`);
   return processusBanner(myProcessKey())+heroBox(S.u.r,'Bonjour, '+E(S.u.n.split(' ')[0]),`${E(S.u.l)} • <b>${up.length}/${ALL_P.length}</b> permissions actives`,
-    `<div class='g2'>${can('pro')?`<button class='btn gn sm' onclick="go('pds');setTimeout(openProformaM,80)">${ic('tag',14)} Facture Proforma</button>`:`<button class='btn bl sm' onclick="go('stk')">${ic('box',14)} Consulter Stock</button>`}${can('cmd')?`<button class='btn ol sm' onclick="S.tab='rap';S.ps='cmd';RND()">${ic('truck',14)} Commandes (${S.cmd.length})</button>`:`<button class='btn ol sm' onclick="go('pds')">${ic('scale',14)} Calcul Poids</button>`}</div>`)
+    `<div class='g2'>${can('pro')?`<button class='btn gn sm' onclick="go('pds');setTimeout(openProformaM,80)">${ic('tag',14)} Facture Proforma</button>`:S.u.r=='ach'?`<button class='btn bl sm' onclick='openAchatsM()'>${ic('tag',14)} Bons d'Achat</button>`:`<button class='btn bl sm' onclick="go('stk')">${ic('box',14)} Consulter Stock</button>`}${can('cmd')?`<button class='btn ol sm' onclick="S.tab='rap';S.ps='cmd';RND()">${ic('truck',14)} Commandes (${S.cmd.length})</button>`:`<button class='btn ol sm' onclick='openMvtM()'>${ic('sync',14)} Mouvements</button>`}</div>`)
   +(qas.length?`<div class='g4'>${qas.slice(0,4).join('')}</div>`:'')
   +extraRoleSecs()+myPermsBox()+logCard('Activité récente',S.log.slice(0,5));
 }
@@ -2234,7 +2687,8 @@ function accAdm(){
   const pCQ=S.val.filter(v=>v.st=='ATT_CQ').length,pMag=S.val.filter(v=>v.st=='ATT_MAG'||v.st=='OK_CQ').length,mOn=S.mac.filter(x=>x.st=='Marche').length,ops=S.usr.filter(x=>x.r=='op').length;
   const team=S.usr.filter(u=>u.r!='adm');
   return sw+processusBanner('CHAIN')+heroBox('adm','Bonjour, '+E(S.u.n.split(' ')[0]),`Direction • <b>${ALL_P.length}/${ALL_P.length}</b> droits • ${S.usr.length} comptes • ${mOn}/${S.mac.length} lignes`,
-    `<div class='g3'><button class='btn vi sm' onclick="S.tab='rap';S.ps='usr';RND()">${ic('key',13)} Droits</button><button class='btn ol sm' onclick='addUsrM()'>${ic('userP',13)} + User</button><button class='btn ol sm' onclick='openCloud()'>${ic('cloud',13)} Cloud</button></div>`)
+    `<div class='g3'><button class='btn vi sm' onclick='openReportsHub()'>${ic('dl',13)} Rapports</button><button class='btn ol sm' onclick="S.tab='rap';S.ps='usr';RND()">${ic('key',13)} Droits</button><button class='btn ol sm' onclick='openCloud()'>${ic('cloud',13)} Cloud</button></div>`)
+  +execKpiDashboardHtml()
   +`<div class='u-sec vi'>
     <div class='st' style='margin-bottom:2px'><span class='st-l'>${ic('sliders',13)} Distribution des Permissions (${team.length} comptes)</span><button class='hb' onclick='addUsrM()'>${ic('userP',12)} +</button></div>
     <div style='display:flex;flex-direction:column;gap:6px'>
@@ -2251,7 +2705,7 @@ function accAdm(){
   </div>`
   +`<div class='u-sec gn'>
     <div class='fl'><div class='fr'><div class='ib gn'>${ic('factory',18)}</div><div><b style='font-size:11.8px'>Espace Opérateurs & Atelier</b><div class='ks'>${mOn}/${S.mac.length} lignes actives • ${ops} opérateurs • ${S.rep.length} rapports</div></div></div><button class='btn gn sm' onclick="$('mn').scrollTop=0;S.admV='op';sv();RND()">Ouvrir</button></div>
-    <div class='g2'><div class='kp' onclick="S.tab='rap';S.ps='cmd';RND()"><div class='fl'><span class='ks'>Commandes BL</span><div class='ib sm gn'>${ic('truck',13)}</div></div><div class='kv' style='color:var(--gn)'>${S.cmd.length}</div></div><div class='kp' onclick="go('val')"><div class='fl'><span class='ks'>Validations</span><div class='ib sm rd'>${ic('check',13)}</div></div><div class='kv' style='color:var(--rd)'>${pc()}</div></div></div>
+    <div class='g2'><div class='kp' onclick="S.tab='rap';S.ps='cmd';RND()"><div class='fl'><span class='ks'>Commandes BL</span><div class='ib sm gn'>${ic('truck',13)}</div></div><div class='kv' style='color:var(--gn)'>${S.cmd.length}</div></div><div class='kp' onclick='openClientsM()'><div class='fl'><span class='ks'>Clients & Offres</span><div class='ib sm bl'>${ic('users',13)}</div></div><div class='kv'>${(S.clients||[]).length}</div></div></div>
   </div>`
   +syncStrip()+nuanceCard(bk,k3,k4)+catCard()+logCard('Audit global récent',S.log.slice(0,5));
 }
@@ -2272,15 +2726,15 @@ function RND(fid){
       <div style='text-align:center;padding:18px 0 8px'>
         <div style='display:inline-block;background:#FFF;padding:12px 20px;border-radius:18px;border:1px solid var(--bd);box-shadow:var(--sh)'><img src='${IMG.logo}' style='height:54px;display:block'></div>
         <div style='font-size:16px;font-weight:800;margin-top:10px'>Maghreb Inox — Production & Stock</div>
-        <div class='ks' style='margin-top:3px'>Accès sécurisé • Identifiants délivrés par l'Administrateur</div>
+        <div class='ks' style='margin-top:3px'>Accès sécurisé SHA-256 • Identifiants délivrés par l'Administrateur</div>
       </div>
-      ${(()=>{const sa=JSON.parse(localStorage.getItem('mi_saved_auth')||'null');return`<form class='c' onsubmit="event.preventDefault();li()" style='margin-top:6px'>
+      ${(()=>{const sa=_remDec(localStorage.getItem('mi_saved_auth')||'');return`<form class='c' onsubmit="event.preventDefault();li()" style='margin-top:6px'>
         <div class='f'><label>Nom d'utilisateur</label><input id='lp' autocomplete='username' value='${E(sa?.u||'')}' placeholder="Entrez votre nom d'utilisateur" required></div>
         <div class='f' style='margin-top:9px'><label>Mot de passe</label><input id='lw' type='password' autocomplete='current-password' value='${E(sa?.p||'')}' placeholder='Entrez votre mot de passe' required></div>
         <label style='display:flex;align-items:center;gap:7px;font-size:10.5px;font-weight:700;margin-top:9px;cursor:pointer;color:var(--mu)'><input id='lrem' type='checkbox' ${sa?'checked':''} style='width:16px;height:16px;accent-color:var(--bl)'> Enregistrer nom d'utilisateur et mot de passe</label>
         <button type='submit' class='btn vi bk' style='margin-top:10px'>${ic('lock',15)} Se connecter</button>
       </form>`})()}
-      <div class='c bl ks' style='text-align:center;margin-top:6px'>${ic('shield',13)} Les comptes et permissions sont gérés exclusivement par l'Administrateur.</div>`;
+      <div class='c bl ks' style='text-align:center;margin-top:6px'>${ic('shield',13)} Authentification chiffrée SHA-256 • Comptes gérés exclusivement par l'Administrateur.</div>`;
     return;
   }
   const rm=roleMeta(S.u.r);
@@ -2481,7 +2935,7 @@ function RND(fid){
       }).join('');
   }
   else{
-    const canUsr=can('usr');if(S.ps=='usr'&&!canUsr)S.ps='mac';const rapList=[['mac','Machines','factory'],['cap','Capacité','scale'],['cmd','Commandes','truck']];if(canUsr)rapList.push(['usr','Équipe','users']);const subTabs=`<div class='tabs' style='grid-template-columns:repeat(${rapList.length},1fr)'>${rapList.map(([k,l,i])=>`<button class='tb ${S.ps==k?'on':''}' onclick="S.ps='${k}';RND()">${ic(i,12)} ${l}</button>`).join('')}</div>`;
+    const canUsr=can('usr');if(S.ps=='usr'&&!canUsr)S.ps='mac';const rapList=[['mac','Machines','factory'],['cap','Capacité','scale'],['cmd','Commandes','truck']];if(canUsr)rapList.push(['usr','Équipe','users']);const subTabs=`<div class='tabs' style='grid-template-columns:repeat(${rapList.length},1fr)'>${rapList.map(([k,l,i])=>`<button class='tb ${S.ps==k?'on':''}' onclick="S.ps='${k}';RND()">${ic(i,12)} ${l}</button>`).join('')}</div><div class='g4' style='margin-bottom:6px'><button class='hb' onclick='openReportsHub()'>${ic('dl',11)} PDF/Excel</button><button class='hb' onclick='openAchatsM()'>${ic('tag',11)} Achats (${(S.ach||[]).length})</button><button class='hb' onclick='openClientsM()'>${ic('users',11)} Clients (${(S.clients||[]).length})</button><button class='hb' onclick='openMvtM()'>${ic('sync',11)} Mvts (${(S.mvt||[]).length})</button></div>`;
     if(S.ps=='cap'){
       const nu=window._capNu||'304',dn=nu=='430'?7.71:nu=='316'?7.98:7.93,L_m=+(window._capL||6);
       const cf=window._capF||'ALL',cl=window._capLg||'ALL',Q=S.rq.toLowerCase();
@@ -2515,10 +2969,11 @@ function RND(fid){
   }
   updSrFab();if(fid){srO[fid]=true;const e=$(fid);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(x){}}}
 }
-setInterval(()=>{if(S.u&&hasSB()&&navigator.onLine)pullCloud(true)},25000);
-if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=17').catch(()=>{});
+window.miAppResume=()=>{syncMe();if(S.u){touchOnline();if(hasSB()&&navigator.onLine)pullCloud(true);if(hasGS()&&navigator.onLine)pullGS(true);}updDot();};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.miAppResume();});
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=28').catch(()=>{});
 $('hi').src=IMG.logo;RND();if(hasSB())pullCloud(true);if(hasGS()||hasSheetId())pullGS(true);
-setInterval(()=>{if(document.hidden||!S.u)return;if(hasSB())pullCloud(true);},6000);
-setInterval(()=>{if(document.hidden||!S.u)return;if(hasGS())pullGS(true);},12000);
-window.addEventListener('online',()=>{if(hasSB())pullCloud(false);if(hasGS())pullGS(false)});window.addEventListener('offline',()=>{if(hasSB()){cSt='er';cErr='Hors ligne'}if(hasGS()){gSt='er';gErr='Hors ligne'}updDot()});
+setInterval(()=>{if(document.hidden||!S.u||!navigator.onLine)return;if(hasSB())pullCloud(true);},10000);
+setInterval(()=>{if(document.hidden||!S.u||!navigator.onLine)return;if(hasGS())pullGS(true);},20000);
+window.addEventListener('online',()=>{if(hasSB())pullCloud(false);if(hasGS())pullGS(false)});window.addEventListener('offline',()=>{if(hasSB()){cSt='er';cErr='Hors ligne (données protégées)'}if(hasGS()){gSt='er';gErr='Hors ligne (en file)'}updDot()});
 </script></body></html>

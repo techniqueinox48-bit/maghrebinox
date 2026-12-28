@@ -45,12 +45,27 @@ public class MainActivity extends Activity {
     private WebView pendingPdfView;
     private PermissionRequest pendingWebPerm;
     private ValueCallback<Uri[]> fileCallback;
+    private long lastBackPress = 0L;
+
+    private void cleanupOldExports() {
+        try {
+            File pdfDir = new File(getCacheDir(), "pdfs");
+            File[] files = pdfDir.listFiles();
+            if (files != null) {
+                long cutoff = System.currentTimeMillis() - 24L * 3600L * 1000L;
+                for (File f : files) {
+                    if (f.isFile() && f.lastModified() < cutoff) f.delete();
+                }
+            }
+        } catch (Exception ignored) {}
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         WebView.enableSlowWholeDocumentDraw();
+        cleanupOldExports();
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#05070C"));
@@ -303,6 +318,34 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public void saveAndShareFile(final String content, final String fileName, final String mimeType) {
+            runOnUiThread(() -> {
+                try {
+                    File outDir = new File(getCacheDir(), "pdfs");
+                    if (!outDir.exists()) outDir.mkdirs();
+                    String safeName = (fileName != null && !fileName.trim().isEmpty())
+                            ? fileName.replaceAll("[^a-zA-Z0-9._-]", "_")
+                            : "export_maghrebinox.txt";
+                    File outFile = new File(outDir, safeName);
+                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                        fos.write((content != null ? content : "").getBytes("UTF-8"));
+                    }
+                    Uri uri = PdfFileProvider.getUriForFile(outFile);
+                    String mime = (mimeType != null && !mimeType.isEmpty()) ? mimeType.split(";")[0].trim() : "*/*";
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType(mime);
+                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                    send.putExtra(Intent.EXTRA_SUBJECT, safeName);
+                    send.setClipData(ClipData.newRawUri(safeName, uri));
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(send, "Exporter / Partager " + safeName));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Erreur export: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
     }
 
     private void exportAndSharePdf(WebView view, int pageW, int pageH, int totalH, String fileName, String mode, String target, String subject, String bodyText) {
@@ -418,6 +461,23 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+            webView.evaluateJavascript("(function(){if(window.miAppResume)window.miAppResume();})()", null);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) {
+            webView.onPause();
+        }
+        super.onPause();
+    }
+
+    @Override
     public void onBackPressed() {
         if (webView != null) {
             webView.evaluateJavascript("(function(){return window.miBack?window.miBack():false;})()", val -> {
@@ -425,7 +485,13 @@ public class MainActivity extends Activity {
                     if (webView.canGoBack()) {
                         webView.goBack();
                     } else {
-                        MainActivity.super.onBackPressed();
+                        long now = System.currentTimeMillis();
+                        if (now - lastBackPress < 2200L) {
+                            MainActivity.super.onBackPressed();
+                        } else {
+                            lastBackPress = now;
+                            Toast.makeText(MainActivity.this, "Appuyez encore pour quitter Maghreb Inox", Toast.LENGTH_SHORT).show();
+                        }
                     }
                 }
             });

@@ -76,7 +76,17 @@ public class PdfFileProvider extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
-        return "application/pdf";
+        String name = uri != null ? uri.getLastPathSegment() : "";
+        if (name == null) return "application/octet-stream";
+        String low = name.toLowerCase();
+        if (low.endsWith(".pdf")) return "application/pdf";
+        if (low.endsWith(".xls")) return "application/vnd.ms-excel";
+        if (low.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        if (low.endsWith(".csv")) return "text/csv";
+        if (low.endsWith(".json")) return "application/json";
+        if (low.endsWith(".html") || low.endsWith(".htm")) return "text/html";
+        if (low.endsWith(".sql") || low.endsWith(".txt")) return "text/plain";
+        return "application/octet-stream";
     }
 
     @Override
