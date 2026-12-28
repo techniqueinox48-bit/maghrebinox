@@ -949,9 +949,9 @@ function openProformaM(keepItems){if(S.u&&!can('pro'))return deny('pro');
        <button type='button' class='btn gn' onclick='printProformaDirect()'>${ic('dl',14)} Imprimer Direct</button>
      </div>
      <div class='g3'>
-       <button type='button' class='btn gn sm' onclick='shareProformaWhatsApp()'>${ic('msg',13)} WhatsApp</button>
-       <button type='button' class='btn ol sm' onclick='shareProformaEmail()'>${ic('up',13)} Email</button>
-       <button type='button' class='btn vi sm' onclick='shareProformaNative()'>${ic('ext',13)} Partager</button>
+       <button type='button' class='btn gn sm' onclick='shareProformaWhatsApp()'>${ic('msg',13)} WhatsApp PDF</button>
+       <button type='button' class='btn ol sm' onclick='shareProformaEmail()'>${ic('up',13)} Email PDF</button>
+       <button type='button' class='btn vi sm' onclick='shareProformaNative()'>${ic('ext',13)} Partager PDF</button>
      </div>`
   );
   renderPfLines();
@@ -1094,9 +1094,9 @@ function previewProforma(){
       <button type='button' class='btn gn sm' onclick='exportProformaCsv()'>${ic('dl',13)} Excel/CSV</button>
     </div>
     <div class='g3 no-print'>
-      <button type='button' class='btn gn sm' onclick='shareProformaWhatsApp()'>${ic('msg',13)} WhatsApp</button>
-      <button type='button' class='btn ol sm' onclick='shareProformaEmail()'>${ic('up',13)} Email</button>
-      <button type='button' class='btn vi sm' onclick='shareProformaNative()'>${ic('ext',13)} Partager</button>
+      <button type='button' class='btn gn sm' onclick='shareProformaWhatsApp()'>${ic('msg',13)} WhatsApp PDF</button>
+      <button type='button' class='btn ol sm' onclick='shareProformaEmail()'>${ic('up',13)} Email PDF</button>
+      <button type='button' class='btn vi sm' onclick='shareProformaNative()'>${ic('ext',13)} Partager PDF</button>
     </div>`
   );
 }
@@ -1126,30 +1126,51 @@ function buildProformaText(){
   ];
   return lines.join('\n');
 }
+function buildProformaPdfHtml(){
+  const inner=buildProformaHtml();
+  return `<!DOCTYPE html><html><head><meta charset='UTF-8'><style>*{box-sizing:border-box}body{margin:0;padding:18px 22px;background:#FFF;color:#0F172A;font-family:Arial,Helvetica,sans-serif;width:794px}@page{size:A4;margin:10mm}table{width:100%;border-collapse:collapse}table td,table th{border:1px solid #CBD5E1;padding:6px 7px}</style></head><body>${inner}</body></html>`;
+}
+function pfPdfName(){
+  const num=String(S.pro.num||'001').replace(/[^a-zA-Z0-9_-]+/g,'-');
+  const cl=String(S.pro.cl?.nom||'Client').trim().replace(/[^a-zA-Z0-9_-]+/g,'_').slice(0,24);
+  return `Facture_Proforma_${num}${cl?'_'+cl:''}.pdf`;
+}
 function shareProformaWhatsApp(){
   syncPfMeta();
-  const txt=buildProformaText();
-  let tel=String(S.pro.cl?.tel||'').replace(/[^0-9+]/g,'');
+  const p=S.pro,subj=`Facture Proforma N° ${p.num} — SARL MAGHREB INOX`,txt=buildProformaText();
+  let tel=String(p.cl?.tel||'').replace(/[^0-9+]/g,'');
   if(tel.startsWith('0')&&tel.length===10)tel='213'+tel.slice(1);
   tel=tel.replace(/^\+/,'');
+  if(window.AndroidBridge&&typeof window.AndroidBridge.sharePdf==='function'){
+    const shortMsg=`Bonjour,\nVeuillez trouver ci-joint la Facture Proforma N° ${p.num} (SARL MAGHREB INOX) — Total TTC : ${fN(calcPfTotals().ttc,2)} ${S.wCur||'DA'}.`;
+    window.AndroidBridge.sharePdf(buildProformaPdfHtml(),pfPdfName(),'whatsapp',tel,subj,shortMsg);
+    tt('Génération du PDF et ouverture WhatsApp...','gn');
+    return;
+  }
   const url=`https://wa.me/${tel}?text=${encodeURIComponent(txt)}`;
-  if(window.AndroidBridge&&typeof window.AndroidBridge.openUri==='function')window.AndroidBridge.openUri(url);
-  else window.open(url,'_blank');
+  window.open(url,'_blank');
   tt('Ouverture de WhatsApp...','gn');
 }
 function shareProformaEmail(){
   syncPfMeta();
-  const p=S.pro,email=String(p.cl?.email||'').trim(),subj=`Facture Proforma N° ${p.num} — SARL MAGHREB INOX`,body=buildProformaText();
-  const url=`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
-  if(window.AndroidBridge&&typeof window.AndroidBridge.openUri==='function')window.AndroidBridge.openUri(url);
-  else location.href=url;
+  const p=S.pro,email=String(p.cl?.email||'').trim(),subj=`Facture Proforma N° ${p.num} — SARL MAGHREB INOX`,txt=buildProformaText();
+  if(window.AndroidBridge&&typeof window.AndroidBridge.sharePdf==='function'){
+    const body=`Bonjour,\n\nVeuillez trouver ci-joint en format PDF la Facture Proforma N° ${p.num} établie par SARL MAGHREB INOX.\n\nTotal TTC : ${fN(calcPfTotals().ttc,2)} ${S.wCur||'DA'}\n\nCordialement,\nSARL MAGHREB INOX`;
+    window.AndroidBridge.sharePdf(buildProformaPdfHtml(),pfPdfName(),'email',email,subj,body);
+    tt('Génération du PDF et ouverture Email...','bl');
+    return;
+  }
+  const url=`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(txt)}`;
+  location.href=url;
   tt('Ouverture de l\'application Email...','bl');
 }
 function shareProformaNative(){
   syncPfMeta();
-  const subj=`Facture Proforma N° ${S.pro.num} — SARL MAGHREB INOX`,txt=buildProformaText();
-  if(window.AndroidBridge&&typeof window.AndroidBridge.shareText==='function'){
-    window.AndroidBridge.shareText(subj,txt);return;
+  const p=S.pro,subj=`Facture Proforma N° ${p.num} — SARL MAGHREB INOX`,txt=buildProformaText();
+  if(window.AndroidBridge&&typeof window.AndroidBridge.sharePdf==='function'){
+    window.AndroidBridge.sharePdf(buildProformaPdfHtml(),pfPdfName(),'share','',subj,`Facture Proforma N° ${p.num} — SARL MAGHREB INOX`);
+    tt('Génération du PDF pour partage...','gn');
+    return;
   }
   if(navigator.share){navigator.share({title:subj,text:txt}).catch(()=>{});return;}
   try{navigator.clipboard.writeText(txt);tt('Facture copiée dans le presse-papiers !','gn');}catch(e){tt('Utilisez WhatsApp ou Email','in');}

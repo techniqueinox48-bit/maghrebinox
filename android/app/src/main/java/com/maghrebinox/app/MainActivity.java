@@ -4,15 +4,20 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
@@ -24,11 +29,20 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public class MainActivity extends Activity {
     private static final int REQ_CAMERA = 101;
     private static final int REQ_FILE = 102;
     private WebView webView;
+    private WebView pendingPdfView;
     private PermissionRequest pendingWebPerm;
     private ValueCallback<Uri[]> fileCallback;
 
@@ -36,6 +50,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WebView.enableSlowWholeDocumentDraw();
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#05070C"));
@@ -232,6 +247,174 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {}
             });
         }
+
+        @JavascriptInterface
+        @SuppressLint("SetJavaScriptEnabled")
+        public void sharePdf(final String htmlContent, final String fileName, final String mode, final String target, final String subject, final String bodyText) {
+            runOnUiThread(() -> {
+                try {
+                    final int pageW = 794;
+                    final int pageH = 1123;
+                    final WebView pdfView = new WebView(MainActivity.this);
+                    pendingPdfView = pdfView;
+                    pdfView.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+                    pdfView.setBackgroundColor(Color.WHITE);
+                    WebSettings ps = pdfView.getSettings();
+                    ps.setJavaScriptEnabled(true);
+                    ps.setAllowFileAccess(true);
+                    ps.setUseWideViewPort(false);
+                    ps.setLoadWithOverviewMode(false);
+                    ps.setDefaultTextEncodingName("UTF-8");
+
+                    int wSpec = View.MeasureSpec.makeMeasureSpec(pageW, View.MeasureSpec.EXACTLY);
+                    int hSpec = View.MeasureSpec.makeMeasureSpec(pageH, View.MeasureSpec.EXACTLY);
+                    pdfView.measure(wSpec, hSpec);
+                    pdfView.layout(0, 0, pageW, pageH);
+
+                    pdfView.setWebViewClient(new WebViewClient() {
+                        private boolean exported = false;
+                        @Override
+                        public void onPageFinished(WebView view, String url) {
+                            if (exported) return;
+                            exported = true;
+                            view.postDelayed(() -> view.evaluateJavascript(
+                                "(function(){return Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);})()",
+                                val -> {
+                                    int contentH = pageH;
+                                    try {
+                                        if (val != null) {
+                                            float parsed = Float.parseFloat(val.replace("\"", "").trim());
+                                            if (parsed > 200) contentH = (int) Math.ceil(parsed) + 24;
+                                        }
+                                    } catch (Exception ignored) {}
+                                    int totalH = Math.max(pageH, contentH);
+                                    int msW = View.MeasureSpec.makeMeasureSpec(pageW, View.MeasureSpec.EXACTLY);
+                                    int msH = View.MeasureSpec.makeMeasureSpec(totalH, View.MeasureSpec.EXACTLY);
+                                    view.measure(msW, msH);
+                                    view.layout(0, 0, pageW, totalH);
+                                    view.postDelayed(() -> exportAndSharePdf(view, pageW, pageH, totalH, fileName, mode, target, subject, bodyText), 200);
+                                }
+                            ), 350);
+                        }
+                    });
+                    pdfView.loadDataWithBaseURL("file:///android_asset/", htmlContent, "text/html", "UTF-8", null);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Erreur PDF: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+    }
+
+    private void exportAndSharePdf(WebView view, int pageW, int pageH, int totalH, String fileName, String mode, String target, String subject, String bodyText) {
+        PdfDocument doc = new PdfDocument();
+        try {
+            File pdfDir = new File(getCacheDir(), "pdfs");
+            if (!pdfDir.exists()) pdfDir.mkdirs();
+            String safeName = (fileName != null && !fileName.trim().isEmpty())
+                    ? fileName.replaceAll("[^a-zA-Z0-9._-]", "_")
+                    : "Facture_Proforma.pdf";
+            if (!safeName.toLowerCase().endsWith(".pdf")) safeName += ".pdf";
+            File outFile = new File(pdfDir, safeName);
+
+            int pageCount = Math.max(1, (int) Math.ceil((double) totalH / (double) pageH));
+            float scale = 595f / (float) pageW;
+            for (int p = 0; p < pageCount; p++) {
+                PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(595, 842, p + 1).create();
+                PdfDocument.Page page = doc.startPage(info);
+                Canvas canvas = page.getCanvas();
+                canvas.drawColor(Color.WHITE);
+                canvas.save();
+                canvas.scale(scale, scale);
+                canvas.translate(0, -p * pageH);
+                view.draw(canvas);
+                canvas.restore();
+                doc.finishPage(page);
+            }
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                doc.writeTo(fos);
+            }
+            doc.close();
+            doc = null;
+            pendingPdfView = null;
+
+            Uri pdfUri = PdfFileProvider.getUriForFile(outFile);
+            launchPdfShareIntent(pdfUri, mode, target, subject, bodyText);
+        } catch (Exception e) {
+            Toast.makeText(this, "Erreur génération PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        } finally {
+            if (doc != null) {
+                try { doc.close(); } catch (Exception ignored) {}
+            }
+            pendingPdfView = null;
+        }
+    }
+
+    private void launchPdfShareIntent(Uri pdfUri, String mode, String target, String subject, String bodyText) {
+        Intent base = new Intent(Intent.ACTION_SEND);
+        base.setType("application/pdf");
+        base.putExtra(Intent.EXTRA_STREAM, pdfUri);
+        base.setClipData(ClipData.newRawUri("Facture Proforma PDF", pdfUri));
+        base.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (subject != null && !subject.isEmpty()) base.putExtra(Intent.EXTRA_SUBJECT, subject);
+        if (bodyText != null && !bodyText.isEmpty()) base.putExtra(Intent.EXTRA_TEXT, bodyText);
+
+        PackageManager pm = getPackageManager();
+        if ("whatsapp".equals(mode)) {
+            String waPkg = null;
+            if (pm.getLaunchIntentForPackage("com.whatsapp") != null) waPkg = "com.whatsapp";
+            else if (pm.getLaunchIntentForPackage("com.whatsapp.w4b") != null) waPkg = "com.whatsapp.w4b";
+            if (waPkg != null) {
+                base.setPackage(waPkg);
+                grantUriPermission(waPkg, pdfUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (target != null && !target.trim().isEmpty()) {
+                    String digits = target.replaceAll("[^0-9]", "");
+                    if (!digits.isEmpty()) base.putExtra("jid", digits + "@s.whatsapp.net");
+                }
+                try {
+                    startActivity(base);
+                    return;
+                } catch (Exception ignored) {
+                    base.setPackage(null);
+                    base.removeExtra("jid");
+                }
+            }
+            startActivity(Intent.createChooser(base, "Partager Facture PDF sur WhatsApp"));
+            return;
+        }
+
+        if ("email".equals(mode)) {
+            if (target != null && !target.trim().isEmpty()) {
+                base.putExtra(Intent.EXTRA_EMAIL, new String[]{target.trim()});
+            }
+            Intent mailQuery = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"));
+            List<ResolveInfo> mailApps = pm.queryIntentActivities(mailQuery, 0);
+            Set<String> seen = new HashSet<>();
+            List<Intent> targeted = new ArrayList<>();
+            for (ResolveInfo ri : mailApps) {
+                String pkg = ri.activityInfo.packageName;
+                if (seen.add(pkg)) {
+                    grantUriPermission(pkg, pdfUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    Intent ei = new Intent(base);
+                    ei.setPackage(pkg);
+                    targeted.add(ei);
+                }
+            }
+            if (targeted.size() == 1) {
+                try {
+                    startActivity(targeted.get(0));
+                    return;
+                } catch (Exception ignored) {}
+            } else if (targeted.size() > 1) {
+                Intent chooser = Intent.createChooser(targeted.remove(0), "Envoyer Facture PDF par Email");
+                chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, targeted.toArray(new Intent[0]));
+                startActivity(chooser);
+                return;
+            }
+            startActivity(Intent.createChooser(base, "Envoyer Facture PDF par Email"));
+            return;
+        }
+
+        startActivity(Intent.createChooser(base, "Partager Facture Proforma (PDF)"));
     }
 
     @Override
