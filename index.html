@@ -350,15 +350,16 @@ function cq(id,ok){
     tt(ok?(v.magSt=='OK_MAG'?'MP validée':'Certifié CQ → attente Magasinier'):'MP rejetée par CQ',ok?'ok':'er');RND();return;
   }
   if(v.st!='ATT_CQ')return;
-  v.st=ok?'OK_CQ':'REJETE';v.cq=S.u.n;
+  const pCode=(CQ_PLANS[cqTypeOfVal(v)]||{}).code||'QCP';
+  v.st=ok?(v.ty=='CQ'?'VALIDE':'OK_CQ'):'REJETE';v.cq=S.u.n;
   if(v.ofId){const o=S.of.find(x=>x.id===v.ofId);if(o)o.st=ok?'OK_CQ':'REJETE';}const rp=S.rep.find(r=>r.valId===v.id);if(rp){rp.st=v.st;rp.cqBy=S.u.n;}
   if(!ok){
     if(!Array.isArray(S.fnc))S.fnc=[];
     const fid='FNC-'+String(S.fnc.length+1).padStart(3,'0');
     S.fnc.unshift({id:fid,ty:'NC Interne (FP08/FP10)',dt:new Date().toISOString().slice(0,10),ref:v.ofId||v.id,m:v.m||'-',des:v.des,q:v.q||v.kg||0,cause:(v.cqRep&&v.cqRep.nt)||'Lot rejeté au Contrôle Qualité → Zone Produit Non Conforme',action:'Mise en quarantaine Zone NC / Rebut',by:S.u.n,st:'Ouverte'});
-    pushNotif('cq',['adm','mag','op'],`Fiche Non-Conformité ${fid}`,`${v.des} rejeté par CQ → Zone NC`,true);
+    pushNotif('cq',['adm','mag','op'],`Fiche Non-Conformité ${fid}`,`${v.des} rejeté par CQ (${pCode}) → Zone NC`,true);
   }
-  lg(`CQ ${S.u.n}: ${ok?'certifié (QCP OK)':'rejeté → FNC'} ${v.id}`);sv(['val','of','fnc','log']);tt(ok?'Certifié CQ (QCP conforme) → Magasinier':'Rejeté → Fiche NC créée (Zone NC)',ok?'ok':'er');RND();
+  lg(`CQ ${S.u.n} [${pCode}]: ${ok?'certifié (QCP OK)':'rejeté → FNC'} ${v.id}`);sv(['val','of','fnc','log']);tt(ok?(v.ty=='CQ'?`Contrôle certifié Conforme (${pCode})`:'Certifié CQ (QCP conforme) → Magasinier'):'Rejeté → Fiche NC créée (Zone NC)',ok?'ok':'er');RND();
 }
 function finMpOf(v){
   v.st='VALIDE';
@@ -825,8 +826,25 @@ const CQ_PLANS={
       ['Alignement','EN 10217-7','mm','Pied à coulisse','Chaque 200 tubes','Déviation ≤ 0.0015 L'],
       ['Découpe & Marquage','EN 10217-7','-','Inspection visuelle','Fardeau / 200 tubes','Bords sans bavure • Marquage Ø × Ép × Nuance (si sur OF)']
     ]
+  },
+  LIT:{
+    code:'QCP Étape 4 – Litige / Retour Client',repCode:'Rapport Expertise Retour Client',title:'Plan de Contrôle — Litige / Retour Client',
+    rows:[
+      ['Constat Visuel & Photos (VT)','Proc. Réclamation','-','Inspection visuelle + Photo','Chaque retour client','Différenciation oxydation superficielle stockage vs défaut métal'],
+      ['Ressuage (PT)','ISO 3452-1','-','Kit Ressuage PT','Pièces litigieuses','Confirmation ou infirmation d\'une fissure débouchante'],
+      ['Analyse Chimique / PMI','EN 10204 / OES','%','Spectromètre PMI / Labo OES','Contestation nuance','Preuve analytique de conformité de la nuance livrée (304L/316L/430)'],
+      ['Contrôle Dimensionnel','ISO 9445 / ISO 1127','mm','Pied à coulisse / Micromètre','Pièces retournées','Vérification épaisseur, diamètre, largeur, longueur selon tolérances']
+    ]
   }
 };
+const CQ_PLAN_OPTS=[
+  ['MP','ENG 58 • MP (Bobine)'],
+  ['TOL','ENG 59 • Tôle'],
+  ['BREF','ENG 60 • Bob. Refendue'],
+  ['TUB','ENG 61 • Tube Inox'],
+  ['LIT','QCP 4 • Litige Client']
+];
+function cqPlanShort(tk){const f=CQ_PLAN_OPTS.find(x=>x[0]===tk);return f?f[1]:'ENG 61 • Tube Inox';}
 function printHtmlDoc(bodyHtml,jobName){
   const full=`<!DOCTYPE html><html><head><meta charset='UTF-8'><style>body{font-family:Arial,sans-serif;font-size:11px;color:#111;margin:0;padding:12px;background:#FFF}@page{size:A4;margin:10mm}h2,h3{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #334155;padding:5px 6px;text-align:left;vertical-align:top}th{background:#F1F5F9;font-weight:700}.hdr{display:flex;justify-content:space-between;align-items:center;border:1.5px solid #0F172A;padding:8px 10px;margin-bottom:10px}.box{border:1px solid #64748B;padding:7px 9px;margin-top:8px}.sig{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:16px;text-align:center}.sig div{border:1px solid #94A3B8;padding:8px;min-height:52px;font-weight:700}</style></head><body>${bodyHtml}</body></html>`;
   if(window.AndroidBridge&&typeof window.AndroidBridge.printHtml==='function'){
@@ -838,6 +856,7 @@ function printHtmlDoc(bodyHtml,jobName){
 }
 function cqTypeOfVal(v){
   if(!v)return'TUB';
+  if(v.planType&&CQ_PLANS[v.planType])return v.planType;
   if(v.ty=='MP'||v.ty=='MP_OF')return'MP';
   if(v.ofId){const o=S.of.find(x=>x.id===v.ofId);if(o){if(o.prodType=='tol')return'TOL';if(o.prodType=='bref')return'BREF';}}
   if(/tôle|tole/i.test(v.des||''))return'TOL';
@@ -891,17 +910,86 @@ function qcpChecksForVal(v){
   const tk=cqTypeOfVal(v);
   if(tk=='MP'||tk=='BREF')return CQ_QCP.filter(x=>x.st===1);
   if(tk=='TOL')return CQ_QCP.filter(x=>x.st===1||x.st===3);
+  if(tk=='LIT')return CQ_QCP.filter(x=>x.st===4);
   return CQ_QCP.filter(x=>x.st===2||x.st===3);
 }
 function qcpStatusOfVal(v){
-  const checks=qcpChecksForVal(v),req=checks.filter(x=>x.req),res=(v&&v.qcp)||{};
+  const tk=cqTypeOfVal(v),checks=qcpChecksForVal(v);
+  const req=tk=='LIT'?checks.filter(x=>x.id==='Q4_VT'):checks.filter(x=>x.req);
+  const res=(v&&v.qcp)||{};
   const reqOk=req.filter(x=>res[x.id]==='OK').length;
   const reqNc=req.filter(x=>res[x.id]==='NC').length;
   return{checks,reqTotal:req.length,reqOk,reqNc,allOk:req.length>0&&reqOk===req.length&&reqNc===0};
 }
+function setValPlan(valId,planKey){
+  if(!can('cq'))return deny('cq');
+  if(!CQ_PLANS[planKey])return;
+  const v=S.val.find(x=>x.id===valId);if(!v)return;
+  v.planType=planKey;
+  if(v.cqRep)v.cqRep.tk=planKey;
+  sv(['val']);
+  tt('Plan appliqué : '+CQ_PLANS[planKey].code,'bl');
+  openCqRepM(valId);
+}
+function cqStockListForPlan(pk){
+  const bob=()=>S.bob.map(b=>({lbl:`Bobine #${b.c} — ${b.nu} ${b.ep}×${b.l}mm (${b.kg}kg) • ${b.f}`,ref:`BOB-${b.c}`,q:b.kg||0,m:'Réception MP'}));
+  const tol=()=>S.tol.map(t=>({lbl:`Tôle ${t.nu} ${t.d} (${t.q} F)`,ref:`TOL-${t.nu}-${t.d}`,q:t.q||0,m:'Ligne Tôles'}));
+  const bref=()=>S.bref.map((b,i)=>({lbl:`Bob. Refendue ${b.nu} ${b.d} (${b.kg} kg)`,ref:`BREF-${i+1}`,q:b.kg||0,m:'Refendeuse'}));
+  const tub=()=>S.tub.map(t=>({lbl:`Tube ${t.nu} ${t.s} ${t.d}×${t.ep}mm (${t.q} pcs)`,ref:t.ref||`${t.nu}-${t.d}`,q:t.q||0,m:'Ligne Tubes'}));
+  if(pk=='MP')return bob();
+  if(pk=='TOL')return tol();
+  if(pk=='BREF')return bref();
+  if(pk=='TUB')return tub();
+  return [...tub().slice(0,40),...tol().slice(0,30),...bref().slice(0,20),...bob().slice(0,20)];
+}
+function refreshNewCqItems(pk){
+  window._ncqPk=pk||window._ncqPk||'TUB';
+  const list=cqStockListForPlan(window._ncqPk);
+  const q=($('ncqSrch')?.value||'').trim().toLowerCase();
+  const flt=q?list.filter(x=>x.lbl.toLowerCase().includes(q)||x.ref.toLowerCase().includes(q)):list;
+  const sel=$('ncqItm');
+  if(sel){
+    sel.innerHTML=`<option value=''>— Saisie manuelle / Hors stock —</option>`+flt.slice(0,120).map((x,i)=>`<option value="${E(x.lbl)}" data-q="${x.q}" data-m="${E(x.m)}">${E(x.lbl)}</option>`).join('');
+  }
+  const pl=CQ_PLANS[window._ncqPk]||CQ_PLANS.TUB;
+  const box=$('ncqPlanInfo');
+  if(box)box.innerHTML=`<b>${E(pl.code)}</b> — ${E(pl.title)} <span class='bg b-bl'>${pl.rows.length} critères</span>`;
+  document.querySelectorAll('.ncq-chip').forEach(el=>el.classList.toggle('on',el.dataset.pk===window._ncqPk));
+}
+function openNewCqModal(defaultPlan){
+  if(!can('cq'))return deny('cq');
+  const pk=CQ_PLANS[defaultPlan]?defaultPlan:'MP';
+  window._ncqPk=pk;
+  om(`${ic('shield',16)} Nouveau Contrôle Qualité (Choix Plan)`,
+    `<div class='f'><label>1. Choisir le Plan de Contrôle à appliquer</label>`
+    +`<div class='cr wrap'>${CQ_PLAN_OPTS.map(([k,l])=>`<button type='button' class='ch ncq-chip ${k==pk?'on':''}' data-pk='${k}' onclick="refreshNewCqItems('${k}')">${l}</button>`).join('')}</div></div>`
+    +`<div id='ncqPlanInfo' class='c bl ks' style='padding:7px 9px'></div>`
+    +`<div class='f'><label>2. Sélectionner le produit / matière en stock</label>`
+    +`<input id='ncqSrch' placeholder='Rechercher bobine, tôle, refendue ou tube...' oninput="refreshNewCqItems(window._ncqPk)" style='margin-bottom:5px'>`
+    +`<select id='ncqItm' onchange="const o=this.options[this.selectedIndex];if(o&&o.value){$('ncqDes').value=o.value;if(o.dataset.q)$('ncqQ').value=o.dataset.q;if(o.dataset.m)$('ncqM').value=o.dataset.m;}"></select></div>`
+    +`<div class='f'><label>Désignation / N° Bobine / Lot contrôlé</label><input id='ncqDes' placeholder='Ex: Bobine 304 1.5×1000 ou Tube Ø38.1×1.5'></div>`
+    +`<div class='g2'><div class='f'><label>Zone / Machine / Fournisseur</label><input id='ncqM' value='Contrôle Qualité'></div><div class='f'><label>Quantité / Poids (kg ou pcs)</label><input id='ncqQ' type='number' step='0.1' value='1'></div></div>`
+    +`<button class='btn bl bk' onclick='saveNewCqInspection()'>${ic('shield',14)} Démarrer le Contrôle selon ce Plan</button>`);
+  refreshNewCqItems(pk);
+}
+function saveNewCqInspection(){
+  if(!can('cq'))return deny('cq');
+  const pk=window._ncqPk||'TUB';
+  const des=($('ncqDes')?.value||$('ncqItm')?.value||'').trim();
+  if(!des)return tt('Sélectionnez ou saisissez un produit / matière à contrôler','er');
+  const q=+($('ncqQ')?.value||0);
+  const m=($('ncqM')?.value||'Contrôle Qualité').trim();
+  const id='CQ-'+String(S.val.filter(x=>String(x.id).startsWith('CQ-')).length+1).padStart(3,'0');
+  const v={id,ty:'CQ',planType:pk,st:'ATT_CQ',dt:new Date().toISOString().slice(0,10),op:S.u.n,m,des,q:(pk=='MP'||pk=='BREF')?0:q,kg:(pk=='MP'||pk=='BREF')?q:0,nc:0,dec:0,qcp:{}};
+  S.val.unshift(v);
+  lg(`CQ ${S.u.n}: nouveau contrôle ${id} [${CQ_PLANS[pk].code}] — ${des}`);
+  sv(['val','log']);cm();
+  tt(`Contrôle ${id} créé (${CQ_PLANS[pk].code})`,'gn');
+  openCqRepM(id);
+}
 function openCqPlanM(k){
   const tk=k||'QCP';
-  const nav=`<div class='cr wrap' style='margin-bottom:8px'>${[['QCP','QCP Process (15)'],['TESTS','END / ED / DIM (21)'],['MP','ENG 58 MP'],['TOL','ENG 59 Tôle'],['BREF','ENG 60 Ref.'],['TUB','ENG 61 Tube']].map(([x,l])=>`<button class='ch ${tk==x?'on':''}' onclick="openCqPlanM('${x}')">${l}</button>`).join('')}</div>`;
+  const nav=`<div class='cr wrap' style='margin-bottom:8px'>${[['QCP','QCP Process (15)'],['TESTS','END / ED / DIM (21)'],['MP','ENG 58 MP'],['TOL','ENG 59 Tôle'],['BREF','ENG 60 Ref.'],['TUB','ENG 61 Tube'],['LIT','QCP 4 Litige']].map(([x,l])=>`<button class='ch ${tk==x?'on':''}' onclick="openCqPlanM('${x}')">${l}</button>`).join('')}</div>`;
   if(tk=='QCP'){
     const stg=[1,2,3,4];
     om(`${ic('shield',16)} Plan de Contrôle Process (QCP)`,
@@ -911,7 +999,7 @@ function openCqPlanM(k){
         return `<div class='st' style='margin-top:6px'><span>${E(items[0].step)}</span><span class='bg b-sv'>${items.length}</span></div>`
           +items.map(x=>`<div class='c ${x.req?'bl':''}' style='padding:8px'><div class='fl'><div class='fr'><span class='bg ${x.ty=='ED'?'b-rd':x.ty=='SOUD'?'b-vi':x.ty=='DIM'?'b-gn':'b-bl'}'>${x.ty}</span><b style='font-size:10.8px'>${E(x.name)}</b></div><span class='bg ${x.req?'b-rd':'b-sv'}'>${E(x.stat)}</span></div><div class='ks' style='margin-top:3px'>Fréq : <b>${E(x.freq)}</b> • Enreg : ${E(x.rec)}</div><div class='ks' style='color:var(--tx);margin-top:2px'>Critère : ${E(x.crit)}</div></div>`).join('');
       }).join('')
-      +`<button class='btn bl bk' style='margin-top:8px' onclick="printCqPlan('QCP')">${ic('print',14)} Imprimer QCP Process</button>`);
+      +`<div class='g2' style='margin-top:8px'><button class='btn bl bk' onclick="printCqPlan('QCP')">${ic('print',14)} Imprimer QCP</button>${can('cq')?`<button class='btn gn bk' onclick="openNewCqModal('TUB')">${ic('shield',14)} Lancer Contrôle</button>`:''}</div>`);
     return;
   }
   if(tk=='TESTS'){
@@ -930,7 +1018,7 @@ function openCqPlanM(k){
   om(`${ic('shield',16)} ${pl.code}`,
     nav+`<div class='ks' style='margin-bottom:6px'><b>${E(pl.title)}</b> • Date d'effet : 01/01/2023 • V00</div>`+
     `<div style='display:flex;flex-direction:column;gap:6px'>${pl.rows.map(r=>`<div class='c' style='padding:8px'><div class='fl'><b style='font-size:11px'>${E(r[0])}</b><span class='bg b-bl'>${E(r[1])}</span></div><div class='ks'>Moyen: <b>${E(r[3])}</b> • Fréq: <b>${E(r[4])}</b></div><div class='ks' style='color:var(--tx);margin-top:3px'>${E(r[5])}</div></div>`).join('')}</div>`+
-    `<button class='btn bl bk' style='margin-top:8px' onclick="printCqPlan('${tk}')">${ic('print',14)} Imprimer Plan de Contrôle</button>`);
+    `<div class='g2' style='margin-top:8px'>${can('cq')?`<button class='btn gn bk' onclick="openNewCqModal('${tk}')">${ic('shield',14)} Utiliser ce Plan</button>`:''}<button class='btn bl bk' onclick="printCqPlan('${tk}')">${ic('print',14)} Imprimer Plan</button></div>`);
 }
 function printCqPlan(tk){
   if(tk=='QCP'){
@@ -959,18 +1047,24 @@ function markAllReqQcpOk(valId){
   if(!can('cq'))return deny('cq');
   const v=S.val.find(x=>x.id===valId);if(!v)return;
   if(!v.qcp)v.qcp={};
-  qcpChecksForVal(v).filter(x=>x.req).forEach(x=>v.qcp[x.id]='OK');
+  const tk=cqTypeOfVal(v);
+  qcpChecksForVal(v).filter(x=>tk=='LIT'?x.id==='Q4_VT':x.req).forEach(x=>v.qcp[x.id]='OK');
   sv(['val']);tt('Essais QCP obligatoires validés Conformes','gn');openCqRepM(valId);
 }
 function openCqRepM(valId){
   const v=S.val.find(x=>x.id===valId);if(!v)return;
   const tk=cqTypeOfVal(v),pl=CQ_PLANS[tk],cr=v.cqRep||{};
   const qs=qcpStatusOfVal(v),qres=v.qcp||{},canCQ=can('cq');
+  const planSelHtml=`<div class='c bl' style='padding:8px'>`
+    +`<div class='fl'><b style='font-size:10.8px'>${ic('shield',12)} Plan de Contrôle appliqué</b><div class='fr'><button type='button' class='hb' onclick="openCqPlanM('${tk}')">Voir Plan</button><button type='button' class='hb' onclick="printCqPlan('${tk}')">${ic('print',11)}</button></div></div>`
+    +(canCQ?`<div class='cr wrap' style='margin-top:5px'>${CQ_PLAN_OPTS.map(([k,l])=>`<button type='button' class='ch ${k==tk?'on':''}' onclick="setValPlan('${v.id}','${k}')">${l}</button>`).join('')}</div>`:`<div class='ks' style='margin-top:4px'><span class='bg b-bl'>${E(cqPlanShort(tk))}</span> — ${E(pl.title)}</div>`)
+    +`<details style='margin-top:6px'><summary class='ks' style='cursor:pointer;font-weight:700;color:var(--bl)'>Tolérances & Critères ${E(pl.code)} (${pl.rows.length})</summary><div style='margin-top:5px;display:flex;flex-direction:column;gap:4px'>${pl.rows.map(r=>`<div class='ks' style='background:var(--bg);padding:5px 7px;border-radius:8px;border:1px solid var(--bd)'><b>${E(r[0])}</b> <span style='color:var(--bl)'>(${E(r[1])})</span> • ${E(r[3])}<br><span style='color:var(--tx)'>${E(r[5])}</span></div>`).join('')}</div></details>`
+    +`</div>`;
   const qcpHtml=`<div class='c ${qs.allOk?'gn':'rd'}' style='padding:8px'>`
     +`<div class='fl'><b style='font-size:11px'>${ic('shield',13)} Conformité QCP Obligatoire (${qs.reqOk}/${qs.reqTotal})</b>${canCQ&&!qs.allOk?`<button type='button' class='hb' style='border-color:var(--gn);color:var(--gn)' onclick="markAllReqQcpOk('${v.id}')">${ic('ok',11)} Tout OK</button>`:`<span class='bg ${qs.allOk?'b-gn':'b-rd'}'>${qs.allOk?'Prêt CQ':'Requis'}</span>`}</div>`
     +`<div style='display:flex;flex-direction:column;gap:5px;margin-top:6px'>${qs.checks.map(x=>{
-      const st=qres[x.id]||'';
-      return`<div style='background:var(--bg);border:1px solid ${st=='OK'?'var(--gn)':st=='NC'?'var(--rd)':'var(--bd)'};border-radius:10px;padding:6px 8px'><div class='fl'><div class='fr' style='min-width:0;flex:1'><span class='bg ${x.ty=='ED'?'b-rd':x.ty=='SOUD'?'b-vi':x.ty=='DIM'?'b-gn':'b-bl'}'>${x.ty}</span><b style='font-size:10.3px'>${E(x.name)}</b></div><span class='bg ${x.req?'b-rd':'b-sv'}'>${x.req?'Oblig.':'Opt.'}</span></div><div class='ks' style='margin-top:2px'>${E(x.crit)} <span style='color:var(--dm)'>(${E(x.freq)})</span></div>${canCQ?`<div class='fr' style='margin-top:5px'><button type='button' class='ch ${st=='OK'?'gn':''}' onclick="setQcpRes('${v.id}','${x.id}','OK')">✓ Conforme</button><button type='button' class='ch ${st=='NC'?'rd':''}' onclick="setQcpRes('${v.id}','${x.id}','NC')">✕ NC</button>${!x.req?`<button type='button' class='ch ${st=='NA'?'on':''}' onclick="setQcpRes('${v.id}','${x.id}','NA')">N/A</button>`:''}</div>`:`<div class='ks' style='margin-top:3px'>Résultat : <b>${st||'En attente'}</b></div>`}</div>`;
+      const st=qres[x.id]||'',isReq=tk=='LIT'?x.id==='Q4_VT':x.req;
+      return`<div style='background:var(--bg);border:1px solid ${st=='OK'?'var(--gn)':st=='NC'?'var(--rd)':'var(--bd)'};border-radius:10px;padding:6px 8px'><div class='fl'><div class='fr' style='min-width:0;flex:1'><span class='bg ${x.ty=='ED'?'b-rd':x.ty=='SOUD'?'b-vi':x.ty=='DIM'?'b-gn':'b-bl'}'>${x.ty}</span><b style='font-size:10.3px'>${E(x.name)}</b></div><span class='bg ${isReq?'b-rd':'b-sv'}'>${isReq?'Oblig.':'Opt.'}</span></div><div class='ks' style='margin-top:2px'>${E(x.crit)} <span style='color:var(--dm)'>(${E(x.freq)})</span></div>${canCQ?`<div class='fr' style='margin-top:5px'><button type='button' class='ch ${st=='OK'?'gn':''}' onclick="setQcpRes('${v.id}','${x.id}','OK')">✓ Conforme</button><button type='button' class='ch ${st=='NC'?'rd':''}' onclick="setQcpRes('${v.id}','${x.id}','NC')">✕ NC</button>${!isReq?`<button type='button' class='ch ${st=='NA'?'on':''}' onclick="setQcpRes('${v.id}','${x.id}','NA')">N/A</button>`:''}</div>`:`<div class='ks' style='margin-top:3px'>Résultat : <b>${st||'En attente'}</b></div>`}</div>`;
     }).join('')}</div></div>`;
   let flds='';
   if(tk=='MP'){
@@ -985,6 +1079,10 @@ function openCqRepM(valId){
     flds=`<div class='g2'><div class='f'><label>Largeur mesurée (EN 9445-1)</label><input id='cr1' value='${E(cr.c1||'Conforme EN 9445-1')}'></div><div class='f'><label>Découpe (sans bavures)</label><input id='cr2' value='${E(cr.c2||'Conforme')}'></div></div>`
       +`<div class='g2'><div class='f'><label>État de surface (VT)</label><input id='cr3' value='${E(cr.c3||'Conforme')}'></div><div class='f'><label>Cerclage & Étiquetage</label><input id='cr4' value='${E(cr.c4||'Conforme')}'></div></div>`
       +`<div class='g2'><div class='f'><label>Poids (kg)</label><input id='cr5' value='${E(cr.c5||String(v.q||v.kg||''))}'></div><div class='f'><label>PMI / Nuance</label><input id='cr6' value='${E(cr.c6||'Conforme')}'></div></div>`;
+  }else if(tk=='LIT'){
+    flds=`<div class='g2'><div class='f'><label>Constat Visuel & Photos (VT)</label><input id='cr1' value='${E(cr.c1||'Oxydation superficielle / Défaut constaté')}'></div><div class='f'><label>Ressuage (PT) fissures</label><input id='cr2' value='${E(cr.c2||'Aucune fissure débouchante')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Analyse OES / PMI Nuance</label><input id='cr3' value='${E(cr.c3||'Nuance conforme certificat')}'></div><div class='f'><label>Contrôle Dimensionnel</label><input id='cr4' value='${E(cr.c4||'Conforme tolérances')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Cause identifiée</label><input id='cr5' value='${E(cr.c5||'Stockage / Manipulation / Process')}'></div><div class='f'><label>Décision / Action Client</label><input id='cr6' value='${E(cr.c6||'Remplacement / Reprise / Avoir')}'></div></div>`;
   }else{
     flds=`<div class='g2'><div class='f'><label>Soudage TIG/MIG/Laser + Argon</label><input id='cr1' value='${E(cr.c1||'Paramètres & Argon OK')}'></div><div class='f'><label>Dimension & Ovalisation (Ø/A×B)</label><input id='cr2' value='${E(cr.c2||'Conforme ISO 1127')}'></div></div>`
       +`<div class='g2'><div class='f'><label>Longueur (6000 -0/+10 mm)</label><input id='cr3' value='${E(cr.c3||'6000 mm')}'></div><div class='f'><label>Aplatissement / Évasement (ED)</label><input id='cr4' value='${E(cr.c4||'Sans fissure')}'></div></div>`
@@ -992,9 +1090,9 @@ function openCqRepM(valId){
       +`<div class='g2'><div class='f'><label>Grain Brossage (Scotch-Brite)</label><input id='cr7' value='${E(cr.c7||'Uniforme')}'></div><div class='f'><label>Cerclage & Étiquetage</label><input id='cr8' value='${E(cr.c8||'Conforme')}'></div></div>`;
   }
   const pendCQ=canCQ&&(v.st=='ATT_CQ'||(v.ty=='MP_OF'&&v.cqSt=='ATT_CQ'));
-  om(`${ic('shield',16)} Contrôle QCP & ${pl.repCode}`,
+  om(`${ic('shield',16)} ${pl.repCode}`,
     `<div class='fl ks' style='margin-bottom:4px'><span><b>${E(v.des)}</b> • ${v.id}</span><div class='fr'><button type='button' class='hb' onclick="openCqPlanM('QCP')">${ic('shield',11)} QCP</button><button type='button' class='hb' onclick="openCqPlanM('TESTS')">END/ED</button></div></div>`
-    +qcpHtml+flds
+    +planSelHtml+qcpHtml+flds
     +`<div class='f'><label>Remarque Contrôle Qualité</label><input id='crNt' value='${E(cr.nt||'')}'></div>`
     +`<div class='g2'><button class='btn ol bk' onclick="saveCqRep('${v.id}')">${ic('ok',14)} Enregistrer</button><button class='btn bl bk' onclick="saveCqRep('${v.id}',1)">${ic('print',14)} Enreg. & Imprimer</button></div>`
     +(pendCQ?`<div class='g2'>${qs.allOk?`<button class='btn gn bk' onclick="saveCqRep('${v.id}',0,1)">${ic('shield',14)} Enreg. & Certifier CQ</button>`:`<button class='btn ol bk' disabled style='opacity:.55'>Validez QCP (${qs.reqOk}/${qs.reqTotal})</button>`}<button class='btn rd bk' onclick="saveCqRep('${v.id}',0,-1)">${ic('x',14)} Rejeter CQ</button></div>`:''));
@@ -1017,10 +1115,12 @@ function printCqRepDirect(valId){
     ?[['Largeur / Longueur (ISO 9445)',cr.c1||''],['État de surface / Grain (VT)',cr.c2||''],['Planéité (WAV≤0.03)',cr.c3||''],['Plastification & Découpe',cr.c4||''],['Cerclage & Étiquetage',cr.c5||''],['Nombre tôles / Poids',cr.c6||v.q||''],['Non Conforme / Déchets',`${v.nc||0} / ${v.dec||0}`]]
     :tk=='BREF'
     ?[['Largeur mesurée (EN 9445-1)',cr.c1||''],['Découpe',cr.c2||''],['État de surface (VT)',cr.c3||''],['Cerclage & Étiquetage',cr.c4||''],['Poids (kg)',cr.c5||v.q||v.kg||''],['PMI / Conformité',cr.c6||'']]
+    :tk=='LIT'
+    ?[['Constat Visuel & Photos (VT)',cr.c1||''],['Ressuage (PT)',cr.c2||''],['Analyse OES / PMI Nuance',cr.c3||''],['Contrôle Dimensionnel',cr.c4||''],['Cause identifiée',cr.c5||''],['Décision / Action Client',cr.c6||'']]
     :[['Soudage TIG/MIG/Laser + Argon',cr.c1||''],['Dimension & Ovalisation',cr.c2||''],['Longueur (6000mm)',cr.c3||''],['Aplatissement / Évasement (ED)',cr.c4||''],['Cordon (VT) & Découpe',cr.c5||''],['Courants de Foucault (ET Eddycheck)',cr.c6||''],['Grain Brossage (Scotch-Brite)',cr.c7||''],['Cerclage & Étiquetage',cr.c8||''],['Non Conforme / Déchets',`${v.nc||0} / ${v.dec||0}`]];
   const qcpTbl=`<div class='box'><b>Conformité Plan de Contrôle Process (QCP) — ${qs.reqOk}/${qs.reqTotal} Obligatoires validés :</b>`
     +`<table><thead><tr><th>Type</th><th>Contrôle / Essai</th><th>Statut</th><th>Critère</th><th>Résultat</th></tr></thead><tbody>${qs.checks.map(x=>`<tr><td><b>${x.ty}</b></td><td>${E(x.name)}</td><td>${E(x.stat)}</td><td>${E(x.crit)}</td><td><b>${qres[x.id]||'—'}</b></td></tr>`).join('')}</tbody></table></div>`;
-  const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Service Qualité</div><div style='text-align:center'><h3>RAPPORT DE CONTRÔLE QUALITÉ</h3><b>${E(pl.repCode)} • QCP Process</b></div><div style='text-align:right'>Date : ${E(cr.dt||v.dt)}<br>Lot : <b>${E(v.id)}</b></div></div>`
+  const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Service Qualité</div><div style='text-align:center'><h3>RAPPORT DE CONTRÔLE QUALITÉ</h3><b>${E(pl.code)} • ${E(pl.repCode)}</b></div><div style='text-align:right'>Date : ${E(cr.dt||v.dt)}<br>Lot : <b>${E(v.id)}</b></div></div>`
     +`<div class='box'><b>Article / Bobine :</b> ${E(v.des)} • <b>Machine :</b> ${E(v.m||'-')} • <b>Opérateur :</b> ${E(v.op||'-')} • <b>Statut :</b> ${E(vStLbl(v.st))}</div>`
     +qcpTbl
     +`<table><thead><tr><th>Caractéristique</th><th>Résultat / Mesure</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${E(r[0])}</b></td><td>${E(r[1])}</td></tr>`).join('')}</tbody></table>`
@@ -1161,7 +1261,7 @@ function processusBanner(pk){
   if(!pr){
     return `<div class='u-sec vi'><div class='fl'><div class='fr'><div class='ib sm vi'>${ic('layers',15)}</div><div><b style='font-size:11.5px'>Système Processus ISO — FP04 → FP06 → FP08 → FP10</b><div class='ks'>Conformité: <b>${kp.txConf}%</b> (≥95%) • Étalon.: <b>${kp.txCal}%</b> • FNC: <b>${kp.fncOpen}</b></div></div></div><button class='btn vi sm' onclick="openProcessusM('CHAIN')">Processus</button></div><div class='g4'><button class='hb' onclick="openOffresM()">FP04 Offres</button><button class='hb' onclick="printDailyStockReport('MP')">FP06 Rapp.MP</button><button class='hb' onclick="openFncM()">FNC (${(S.fnc||[]).length})</button><button class='hb' onclick="openEqmM()">Étalon. ${kp.txCal}%</button></div></div>`;
   }
-  return `<div class='u-sec ${pr.cl}'><div class='fl'><div class='fr'><div class='ib sm ${pr.cl}'>${ic(pr.ic,15)}</div><div style='min-width:0'><b style='font-size:11.3px'>${pr.code} — ${pr.name}</b><div class='ks'>Pilote : ${E(pr.pilote)}</div></div></div><button class='btn ${pr.cl} sm' onclick="openProcessusM('${k}')">Logigramme</button></div><div class='fr' style='flex-wrap:wrap'>${k=='FP04'?`<button class='hb' onclick='openOffresM()'>${ic('tag',11)} Offres/BC (${kp.offTot})</button><button class='hb' onclick="printDailyStockReport('PF')">${ic('print',11)} Rapp. Stock PF</button><button class='hb' onclick="openFncM('recl')">${ic('alert',11)} Réclamations (${kp.recl})</button>`:k=='FP06'?`<button class='hb' onclick="printDailyStockReport('MP')">${ic('print',11)} Rapp. Stock MP</button><button class='hb' onclick="printDailyStockReport('PF')">${ic('print',11)} Rapp. Stock PF</button><button class='hb' onclick='openOffresM()'>${ic('truck',11)} Ventes / BL</button>`:k=='FP10'?`<button class='hb' onclick='openEqmM()'>${ic('scale',11)} Étalonnage (${kp.txCal}%)</button><button class='hb' onclick='openFncM()'>${ic('alert',11)} Fiches NC (${kp.fncOpen})</button><button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',11)} QCP Process</button>`:`<button class='hb' onclick="go('dec')">${ic('clip',11)} Ordres OF (${S.of.length})</button><button class='hb' onclick='openFncM()'>${ic('alert',11)} Zone NC (${kp.fncOpen})</button><button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',11)} Autocontrôle</button>`}</div></div>`;
+  return `<div class='u-sec ${pr.cl}'><div class='fl'><div class='fr'><div class='ib sm ${pr.cl}'>${ic(pr.ic,15)}</div><div style='min-width:0'><b style='font-size:11.3px'>${pr.code} — ${pr.name}</b><div class='ks'>Pilote : ${E(pr.pilote)}</div></div></div><button class='btn ${pr.cl} sm' onclick="openProcessusM('${k}')">Logigramme</button></div><div class='fr' style='flex-wrap:wrap'>${k=='FP04'?`<button class='hb' onclick='openOffresM()'>${ic('tag',11)} Offres/BC (${kp.offTot})</button><button class='hb' onclick="printDailyStockReport('PF')">${ic('print',11)} Rapp. Stock PF</button><button class='hb' onclick="openFncM('recl')">${ic('alert',11)} Réclamations (${kp.recl})</button>`:k=='FP06'?`<button class='hb' onclick="printDailyStockReport('MP')">${ic('print',11)} Rapp. Stock MP</button><button class='hb' onclick="printDailyStockReport('PF')">${ic('print',11)} Rapp. Stock PF</button><button class='hb' onclick='openOffresM()'>${ic('truck',11)} Ventes / BL</button>`:k=='FP10'?`${can('cq')?`<button class='hb' style='border-color:var(--bl);color:var(--bl)' onclick="openNewCqModal()">${ic('plus',11)} Nouveau Contrôle</button>`:''}<button class='hb' onclick='openEqmM()'>${ic('scale',11)} Étalonnage (${kp.txCal}%)</button><button class='hb' onclick='openFncM()'>${ic('alert',11)} Fiches NC (${kp.fncOpen})</button><button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',11)} QCP Process</button>`:`<button class='hb' onclick="go('dec')">${ic('clip',11)} Ordres OF (${S.of.length})</button><button class='hb' onclick='openFncM()'>${ic('alert',11)} Zone NC (${kp.fncOpen})</button><button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',11)} Autocontrôle</button>`}</div></div>`;
 }
 function openProcessusM(tab){
   const t=tab||myProcessKey(),kp=calcSmqKpis();
@@ -2062,8 +2162,9 @@ function accCQ(preview){
   const tncQ=S.tnc.reduce((a,x)=>a+(x.q||0),0),ncReps=S.rep.filter(r=>r.nc&&String(r.nc).trim()!=='0'&&String(r.nc).trim()!=='-').slice(0,4);
   const qLogs=S.log.filter(l=>/cq|qualité|rejet|tnc|nc|certif/i.test(l.x)).slice(0,5);
   return processusBanner('FP10')+heroBox('cq',preview?'Vue Contrôle Qualité':'Bonjour, '+E(S.u.n.split(' ')[0]),preview?(canCQ?'Accès complet Admin — certification active':'Aperçu lecture seule'):`<b>${pCQ.length}</b> lot(s) en attente de certification qualité`,
-    `<div class='g2'><button class='btn rd sm' onclick="go('val')">${ic('shield',14)} Certifier (${pCQ.length})</button><button class='btn ol sm' onclick="go('stk','tnc','ALL')">${ic('alert',14)} Tôles NC (${tncQ})</button></div>`)
-  +`<div class='c ${pCQ.length?'rd':''}'><div class='st'><span class='st-l'>${ic('shield',14)} Lots en attente CQ (${pCQ.length})</span>${canCQ?`<button class='hb' onclick="go('val')">Tout voir</button>`:`<span class='bg b-sv'>${ic('lock',11)} Lecture</span>`}</div>${pCQ.length?pCQ.slice(0,4).map(v=>`<div class='li-row' style='flex-direction:column;gap:5px'><div class='fl' style='width:100%'><div class='fr'><div class='ib sm rd'>${ic('alert',14)}</div><div><b style='font-size:11px'>${v.id} • ${E(v.des)}</b><div class='ks'>${E(v.op)} (${v.m}) • Qté: <b>${v.q}</b> • NC: <b style='color:var(--rd)'>${v.nc}</b> • Déch: ${v.dec}</div></div></div><span class='bg b-rd'>Att. CQ</span></div>${canCQ?`<div class='g2' style='width:100%'><button class='btn bl sm' onclick="cq('${v.id}',1)">${ic('ok',13)} Certifier CQ</button><button class='btn rd sm' onclick="cq('${v.id}',0)">${ic('x',13)} Rejeter</button></div>`:''}</div>`).join(''):`<div class='ks'>Tous les lots déclarés ont été inspectés.</div>`}</div>`
+    `<div class='g2'><button class='btn rd sm' onclick="go('val')">${ic('shield',14)} Certifier (${pCQ.length})</button>${canCQ?`<button class='btn bl sm' onclick="openNewCqModal()">${ic('plus',14)} Nouveau Contrôle</button>`:`<button class='btn ol sm' onclick="go('stk','tnc','ALL')">${ic('alert',14)} Tôles NC (${tncQ})</button>`}</div>`)
+  +`<div class='c bl'><div class='st'><span class='st-l'>${ic('shield',14)} Choisir un Plan de Contrôle selon le produit</span><button class='hb' onclick="openCqPlanM('QCP')">QCP / END</button></div><div class='cr wrap'>${CQ_PLAN_OPTS.map(([k,l])=>`<button class='ch on' onclick="${canCQ?`openNewCqModal('${k}')`:`openCqPlanM('${k}')`}">${l}</button>`).join('')}</div><div class='ks' style='margin-top:5px'>Sélectionnez le plan adapté à la matière première (Bobine), Tôle, Bobine Refendue, Tube ou Retour Client.</div></div>`
+  +`<div class='c ${pCQ.length?'rd':''}'><div class='st'><span class='st-l'>${ic('shield',14)} Lots en attente CQ (${pCQ.length})</span>${canCQ?`<button class='hb' onclick="go('val')">Tout voir</button>`:`<span class='bg b-sv'>${ic('lock',11)} Lecture</span>`}</div>${pCQ.length?pCQ.slice(0,4).map(v=>`<div class='li-row' style='flex-direction:column;gap:5px'><div class='fl' style='width:100%'><div class='fr'><div class='ib sm rd'>${ic('alert',14)}</div><div><b style='font-size:11px'>${v.id} • ${E(v.des)}</b><div class='ks'>${E(v.op)} (${v.m}) • ${v.kg?`<b>${v.kg} kg</b>`:`Qté: <b>${v.q}</b>`} • NC: <b style='color:var(--rd)'>${v.nc||0}</b></div><div class='fr' style='margin-top:3px;flex-wrap:wrap'><span class='bg b-bl'>${E(cqPlanShort(cqTypeOfVal(v)))}</span><button class='hb' onclick="openCqRepM('${v.id}')">${ic('shield',11)} Plan / Contrôle</button></div></div></div><span class='bg b-rd'>Att. CQ</span></div>${canCQ?`<div class='g2' style='width:100%'><button class='btn bl sm' onclick="cq('${v.id}',1)">${ic('ok',13)} Certifier CQ</button><button class='btn rd sm' onclick="cq('${v.id}',0)">${ic('x',13)} Rejeter</button></div>`:''}</div>`).join(''):`<div class='ks'>Tous les lots déclarés ont été inspectés.</div>`}</div>`
   +`<div class='g2'>
     <div class='kp' onclick="go('val')"><div class='fl'><span class='ks'>À inspecter (CQ)</span><div class='ib sm rd'>${ic('shield',14)}</div></div><div class='kv' style='color:var(--rd)'>${pCQ.length}</div><div class='ks'>Priorité production</div></div>
     <div class='kp' onclick="go('val')"><div class='fl'><span class='ks'>Certifiés → Mag.</span><div class='ib sm gn'>${ic('check',14)}</div></div><div class='kv' style='color:var(--gn)'>${okCQ}</div><div class='ks'>En attente réception</div></div>
@@ -2290,7 +2391,7 @@ function RND(fid){
   }
   else if(S.tab=='val'){
     const canCQ=can('cq'),canVal=can('pf_val');
-    m.innerHTML=`<div class='c bl ks'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('shield',14)}</div><div><b>Circuit de validation :</b> MP & PF certifiés selon <b>ENG 58–61</b> avant entrée/sortie stock.</div></div><div class='fr'><button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',12)} QCP</button><button class='hb' onclick="openCqPlanM('TESTS')">END/ED</button></div></div></div>`
+    m.innerHTML=`<div class='c bl ks'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('shield',14)}</div><div><b>Circuit de validation :</b> Choisissez le Plan de Contrôle adapté (<b>ENG 58–61 / QCP 4</b>).</div></div><div class='fr' style='flex-wrap:wrap'>${canCQ?`<button class='btn bl sm' onclick="openNewCqModal()">${ic('plus',12)} Contrôle</button>`:''}<button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',12)} QCP</button><button class='hb' onclick="openCqPlanM('TESTS')">END/ED</button></div></div></div>`
     +S.val.map(v=>{
       let a='';
       if(v.ty=='MP_OF'&&v.st!='VALIDE'&&v.st!='REJETE'){
@@ -2302,7 +2403,7 @@ function RND(fid){
         :(v.st=='OK_CQ'||v.st=='ATT_MAG')&&canVal?`<div class='g2' style='margin-top:7px'><button class='btn gn sm' onclick="mg('${v.id}',1)">${ic('ok',13)} Valider & Sheets</button><button class='btn rd sm' onclick="mg('${v.id}',0)">${ic('x',13)} Refuser</button></div>`
         :v.st!='VALIDE'&&v.st!='REJETE'?`<div class='ks' style='margin-top:5px'>${ic('lock',12)} Attente : <b>${v.st=='ATT_CQ'?'Contrôleur Qualité / Admin':'Magasinier / Admin'}</b></div>`:'';
       }
-      return`<div class='c ${v.st=='REJETE'?'rd':v.st=='OK_CQ'?'bl':''}'><div class='fl'><div class='fr'><div class='ib sm ${v.st=='VALIDE'?'gn':v.st=='REJETE'?'rd':'bl'}'>${ic(v.ty=='PF'?'tube':'coil',14)}</div><b style='font-size:11px'>${v.id} • ${v.ty} (${v.m})</b></div><span class='bg ${vStCls(v.st)}'>${vStLbl(v.st)}</span></div><div style='font-size:11.3px;font-weight:700;margin-top:5px'>${E(v.des)}</div><div class='ks'>${v.dt} • ${E(v.op)} • ${v.ty=='PF'?`Qté <b>${v.q}</b> | NC ${v.nc} | Déch ${v.dec}`:`<b>${v.kg} kg</b>`}</div>${v.cq?`<div class='ks'>CQ: <b>${E(v.cq)}</b> ${v.mag?`• Mag: <b>${E(v.mag)}</b>`:''}</div>`:''}${(()=>{const qs=qcpStatusOfVal(v);return`<div class='fr' style='margin-top:5px;flex-wrap:wrap'><span class='bg ${qs.allOk?'b-gn':'b-rd'}'>QCP ${qs.reqOk}/${qs.reqTotal}</span><button class='hb' onclick="openCqRepM('${v.id}')">${ic('shield',11)} Contrôle QCP / Rapport</button><button class='hb' onclick="printCqRepDirect('${v.id}')">${ic('print',11)} Impr. CQ</button></div>`})()}${a}</div>`;
+      return`<div class='c ${v.st=='REJETE'?'rd':v.st=='OK_CQ'?'bl':''}'><div class='fl'><div class='fr'><div class='ib sm ${v.st=='VALIDE'?'gn':v.st=='REJETE'?'rd':'bl'}'>${ic(v.ty=='PF'?'tube':v.ty=='CQ'?'shield':'coil',14)}</div><b style='font-size:11px'>${v.id} • ${v.ty} (${v.m})</b></div><span class='bg ${vStCls(v.st)}'>${vStLbl(v.st)}</span></div><div style='font-size:11.3px;font-weight:700;margin-top:5px'>${E(v.des)}</div><div class='ks'>${v.dt} • ${E(v.op)} • ${v.ty=='PF'?`Qté <b>${v.q}</b> | NC ${v.nc} | Déch ${v.dec}`:v.ty=='CQ'?(v.kg?`<b>${v.kg} kg</b>`:`Qté <b>${v.q}</b>`):`<b>${v.kg} kg</b>`}</div>${v.cq?`<div class='ks'>CQ: <b>${E(v.cq)}</b> ${v.mag?`• Mag: <b>${E(v.mag)}</b>`:''}</div>`:''}${(()=>{const qs=qcpStatusOfVal(v),tk=cqTypeOfVal(v);return`<div class='fr' style='margin-top:5px;flex-wrap:wrap'><span class='bg b-bl'>${E(cqPlanShort(tk))}</span><span class='bg ${qs.allOk?'b-gn':'b-rd'}'>QCP ${qs.reqOk}/${qs.reqTotal}</span><button class='hb' onclick="openCqRepM('${v.id}')">${ic('shield',11)} Plan / QCP / Rapport</button><button class='hb' onclick="printCqRepDirect('${v.id}')">${ic('print',11)} Impr. CQ</button></div>`})()}${a}</div>`;
     }).join('');
   }
   else if(S.tab=='pds'){
