@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
         cleanupOldExports();
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#05070C"));
+        webView.setBackgroundColor(Color.parseColor("#080D18"));
         setContentView(webView);
 
         WebSettings settings = webView.getSettings();

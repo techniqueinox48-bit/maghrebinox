@@ -1,13 +1,13 @@
 {
   "name": "Maghreb Inox — Production & Stock",
   "short_name": "Maghreb Inox",
-  "description": "Gestion production, contrôle qualité et stock en temps réel — SARL Maghreb Inox",
+  "description": "Maghreb Inox — Steel Transformation • Gestion production, contrôle qualité et stock (Relizane)",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0B0D12",
-  "theme_color": "#0B0D12",
+  "background_color": "#080D18",
+  "theme_color": "#004C83",
   "lang": "fr",
   "icons": [
     {
