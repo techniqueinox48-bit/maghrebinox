@@ -620,7 +620,27 @@ public class MainActivity extends Activity {
             return;
         }
 
-        startActivity(Intent.createChooser(base, "Partager " + label));
+        if ("view".equals(mode) || "open".equals(mode)) {
+            Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+            viewIntent.setDataAndType(pdfUri, "application/pdf");
+            viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            List<ResolveInfo> viewers = pm.queryIntentActivities(viewIntent, PackageManager.MATCH_DEFAULT_ONLY);
+            for (ResolveInfo ri : viewers) {
+                grantUriPermission(ri.activityInfo.packageName, pdfUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+            try {
+                startActivity(Intent.createChooser(viewIntent, "Ouvrir " + label));
+                return;
+            } catch (Exception ignored) {}
+        }
+
+        List<ResolveInfo> shareTargets = pm.queryIntentActivities(base, PackageManager.MATCH_DEFAULT_ONLY);
+        for (ResolveInfo ri : shareTargets) {
+            grantUriPermission(ri.activityInfo.packageName, pdfUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
+        Intent chooser = Intent.createChooser(base, "Partager PDF : " + label);
+        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(chooser);
     }
 
     @Override

@@ -1146,6 +1146,25 @@ function saveDocSig(docKey,slotId,rec){
 function mySigKey(){return MI_MY_SIG_K+'_'+(S.u?.p||'user');}
 function getMySavedSig(){try{return localStorage.getItem(mySigKey())||'';}catch(e){return'';}}
 function setMySavedSig(dataUrl){try{if(dataUrl)localStorage.setItem(mySigKey(),dataUrl);}catch(e){}}
+const MI_DOC_SIGOPT_K='mi_doc_sigopt_v1';
+let _sigPanelOpen=false;
+function isDocSigEnabled(docKey){
+  try{const m=JSON.parse(localStorage.getItem(MI_DOC_SIGOPT_K)||'{}');return m[docKey]!==false;}catch(e){return true;}
+}
+function toggleDocSigEnabled(docKey){
+  try{
+    const m=JSON.parse(localStorage.getItem(MI_DOC_SIGOPT_K)||'{}');
+    const next=!(m[docKey]!==false);
+    m[docKey]=next;
+    localStorage.setItem(MI_DOC_SIGOPT_K,JSON.stringify(m));
+    if(!next)_sigPanelOpen=false;
+  }catch(e){}
+  if(_curDocCfg)openDocStudio(_curDocCfg);
+}
+function toggleSigPanel(){
+  _sigPanelOpen=!_sigPanelOpen;
+  if(_curDocCfg)openDocStudio(_curDocCfg);
+}
 
 const DOC_PRINT_CSS=`
 *{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
@@ -1243,12 +1262,13 @@ function getEffectiveSignatories(cfg){
 
 function renderOfficialDocInner(cfg){
   const dtStr=cfg.date||new Date().toLocaleDateString('fr-FR');
-  const sigs=getEffectiveSignatories(cfg);
+  const sigOn=isDocSigEnabled(cfg.docKey||'DOC');
+  const sigs=sigOn?getEffectiveSignatories(cfg):[];
   const sigCols=sigs.length<=2?'c2':sigs.length>=4?'c4':'';
   const sigSecNum=String((cfg.sections?.length||0)+1).padStart(2,'0');
-  const sigHtml=sigs.length?miSec(sigSecNum,'Signatures & Visas des Concernés',
-    `<div class='mi-sig-grid ${sigCols}'>${sigs.map(s=>`<div class='mi-sig-box'><div class='mi-sig-role'>${E(s.role)}</div><div class='mi-sig-body'>${s.img?`<img class='mi-sig-img' src='${s.img}' alt='Signature'><div class='mi-sig-name'>${E(s.name||'Signataire')}</div><div class='mi-sig-dt'>✓ Signé le ${E(s.at||'')}</div>`:`<div class='mi-sig-empty'></div><div class='mi-sig-name'>${E(s.name||'')}</div><div class='mi-sig-ph'>Date, Signature & Cachet</div>`}</div></div>`).join('')}</div>`,
-    `${sigs.filter(x=>x.img).length}/${sigs.length} signé(s)`
+  const sigHtml=sigs.length?miSec(sigSecNum,'Signatures & Visas (Optionnel)',
+    `<div class='mi-sig-grid ${sigCols}'>${sigs.map(s=>`<div class='mi-sig-box'><div class='mi-sig-role'>${E(s.role)}</div><div class='mi-sig-body'>${s.img?`<img class='mi-sig-img' src='${s.img}' alt='Signature'><div class='mi-sig-name'>${E(s.name||'Signataire')}</div><div class='mi-sig-dt'>✓ Signé le ${E(s.at||'')}</div>`:`<div class='mi-sig-empty'></div><div class='mi-sig-name'>${E(s.name||'')}</div><div class='mi-sig-ph'>Signature & Cachet</div>`}</div></div>`).join('')}</div>`,
+    sigs.some(x=>x.img)?`${sigs.filter(x=>x.img).length}/${sigs.length} signé(s)`:'Optionnel'
   ):'';
   const secHtml=(cfg.sections||[]).map((sc,i)=>miSec(String(i+1).padStart(2,'0'),sc.title,sc.html,sc.right||'',!!sc.allowBreak)).join('');
   const kpiHtml=cfg.kpis&&cfg.kpis.length?`<div class='mi-kpi-row ${cfg.kpis.length===3?'c3':''}'>${cfg.kpis.map(k=>`<div class='mi-kpi ${k.cl||''}'><div class='mi-kpi-l'>${E(k.l)}</div><div class='mi-kpi-v'>${k.v}</div>${k.s?`<div class='mi-kpi-s'>${k.s}</div>`:''}</div>`).join('')}</div>`:'';
@@ -1293,33 +1313,47 @@ function buildOfficialStandaloneHtml(cfg){
 }
 
 function openDocStudio(cfg){
+  const isNewDoc=!_curDocCfg||_curDocCfg.docKey!==cfg.docKey;
   _curDocCfg=cfg;
+  if(isNewDoc)_sigPanelOpen=false;
+  const dk=cfg.docKey||'DOC',sigOn=isDocSigEnabled(dk);
   const sigs=getEffectiveSignatories(cfg),signedCnt=sigs.filter(x=>x.img).length;
   const sigCards=sigs.map((s,i)=>`<button type='button' class='sig-card ${s.img?'signed':''}' onclick='openSigPad(${i})'>
-    <div class='fl'><b style='font-size:9.8px;color:var(--tx)'>${E(s.role)}</b><span class='bg ${s.img?'b-gn':'b-sv'}'>${s.img?'✓ Signé':'Signer'}</span></div>
+    <div class='fl'><b style='font-size:9.8px;color:var(--tx)'>${E(s.role)}</b><span class='bg ${s.img?'b-gn':'b-sv'}'>${s.img?'✓ Signé':'Optionnel'}</span></div>
     <div class='sig-prev'>${s.img?`<img src='${s.img}' alt='Sig'>`:`<span style='font-size:9px;color:#94A3B8'>Appuyer pour signer</span>`}</div>
-    <div class='ks' style='white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>${E(s.name||'Nom non défini')}${s.at?' • '+E(s.at):''}</div>
+    <div class='ks' style='white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>${E(s.name||'Nom libre')}${s.at?' • '+E(s.at):''}</div>
   </button>`).join('');
   const docHtml=renderOfficialDocInner(cfg);
   const pfBtns=cfg.isProforma?`<div class='g3 no-print'>
     <button type='button' class='btn gn sm' onclick="openProformaShareM('whatsapp')">${ic('msg',13)} WhatsApp PDF</button>
     <button type='button' class='btn bl sm' onclick="openProformaShareM('email')">${ic('up',13)} Email PDF</button>
     <button type='button' class='btn ol sm' onclick='openProformaM(true)'>${ic('edit',13)} Modifier</button>
-  </div>`:'';
+  </div>`:`<div class='g2 no-print'>
+    <button type='button' class='btn gn sm' onclick='execShareDocWhatsApp()'>${ic('msg',13)} WhatsApp PDF</button>
+    <button type='button' class='btn ol sm' onclick="execShareDocPdf('view')">${ic('clip',13)} Ouvrir en PDF</button>
+  </div>`;
   om(`${ic('clip',16)} ${E(cfg.title||'Document Officiel')}`,
     `<style>${DOC_PRINT_CSS}</style>
-    <div class='c bl no-print' style='padding:9px'>
-      <div class='fl' style='margin-bottom:7px'>
-        <div><b style='font-size:11px'>${ic('edit',12)} Signatures des Concernés (${signedCnt}/${sigs.length})</b><div class='ks'>Appuyez sur un signataire pour apposer son visa avant impression</div></div>
-        <button type='button' class='hb' onclick='addExtraSignatory()'>${ic('plus',11)} + Signataire</button>
+    <div class='c no-print' style='padding:8px 10px'>
+      <div class='fl'>
+        <div class='fr' style='min-width:0'>
+          <button type='button' class='swi ${sigOn?'on':''}' onclick="toggleDocSigEnabled('${E(dk)}')" title='Afficher ou masquer la zone signatures sur le PDF'></button>
+          <div style='min-width:0'>
+            <b style='font-size:10.8px'>Signatures (Optionnel)</b>
+            <div class='ks'>${sigOn?(signedCnt?`${signedCnt}/${sigs.length} signature(s) apposée(s)`:'Zone libre sur PDF — signature non obligatoire'):'Masquées sur le PDF'}</div>
+          </div>
+        </div>
+        ${sigOn?`<button type='button' class='hb' style='border-color:var(--bl);color:var(--bl)' onclick='toggleSigPanel()'>${ic('edit',11)} ${_sigPanelOpen?'Fermer':'Signer'}</button>`:`<span class='bg b-sv'>Sans sig.</span>`}
       </div>
-      <div class='sig-grid'>${sigCards}</div>
+      ${sigOn&&_sigPanelOpen?`<div style='margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)'>
+        <div class='fl' style='margin-bottom:6px'><span class='ks'>Appuyez sur un signataire (facultatif) :</span><button type='button' class='hb' onclick='addExtraSignatory()'>${ic('plus',11)} + Signataire</button></div>
+        <div class='sig-grid'>${sigCards}</div>
+      </div>`:''}
     </div>
     <div class='doc-stage'><div class='doc-paper'>${docHtml}</div></div>
-    <div class='g3 no-print'>
-      <button type='button' class='btn bl sm' onclick='execPrintDoc()'>${ic('print',13)} Imprimer</button>
-      <button type='button' class='btn gn sm' onclick='execShareDocWhatsApp()'>${ic('msg',13)} WhatsApp PDF</button>
-      <button type='button' class='btn ol sm' onclick="execShareDocPdf('share')">${ic('ext',13)} Partager</button>
+    <div class='g2 no-print'>
+      <button type='button' class='btn vi bk' onclick="execShareDocPdf('share')">${ic('ext',14)} Partager PDF (Toutes apps)</button>
+      <button type='button' class='btn bl bk' onclick='execPrintDoc()'>${ic('print',14)} Imprimer / PDF</button>
     </div>${pfBtns}`
   );
 }
@@ -1329,7 +1363,7 @@ function addExtraSignatory(){
   const sigs=getEffectiveSignatories(_curDocCfg);
   const id='extra_'+Date.now();
   saveDocSig(_curDocCfg.docKey||'DOC',id,{role:'Autre Visa / Témoin',name:'',img:'',at:''});
-  openDocStudio(_curDocCfg);
+  _sigPanelOpen=true;openDocStudio(_curDocCfg);
   setTimeout(()=>openSigPad(sigs.length),40);
 }
 
@@ -1467,9 +1501,105 @@ function execShareDocWhatsApp(){
   const fname=(_curDocCfg.fileName||((_curDocCfg.jobName||'Document_MaghrebInox')+'.pdf')).replace(/[^a-zA-Z0-9._-]+/g,'_');
   const subj=`${_curDocCfg.title||'Document'} — SARL MAGHREB INOX`;
   const caption=`Bonjour,\nVeuillez trouver ci-joint le document officiel *${_curDocCfg.title||''}* (${_curDocCfg.ref||''}) établi par *SARL MAGHREB INOX* (Relizane).`;
-  dispatchWhatsAppPdf({pdfHtml:full,fileName:fname,phoneRaw:'',subject:subj,caption,meta:{num:_curDocCfg.ref||fname,client:'Destinataire WA'}});
+  dispatchWhatsAppPdf({pdfHtml:full,fileName:fname,phoneRaw:'',subject:subj,caption,meta:{num:_curDocCfg.ref||fname,client:'Destinataire WA'},webPdfFn:()=>renderAnyDocWebPdfFile(_curDocCfg)});
 }
-function execShareDocPdf(mode='share',target='',subject='',bodyText=''){
+async function renderGenericDocWebPdfFile(cfg){
+  const W=1190,H=1684,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d');
+  const loadImg=src=>new Promise(res=>{if(!src)return res(null);const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src;});
+  ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,W,H);
+  const grd=ctx.createLinearGradient(0,0,W,0);grd.addColorStop(0,'#1A2440');grd.addColorStop(.55,'#004C83');grd.addColorStop(1,'#6FA5D8');
+  ctx.fillStyle=grd;ctx.fillRect(0,0,W,12);
+  const logoIm=await loadImg(IMG.logo);
+  if(logoIm){const lh=86,lw=logoIm.width*(lh/logoIm.height);ctx.drawImage(logoIm,48,34,Math.min(180,lw),lh);}
+  const txX=logoIm?208:48;
+  ctx.fillStyle='#1A2440';ctx.font='bold 24px Arial, sans-serif';ctx.fillText('SARL MAGHREB INOX',txX,66);
+  ctx.fillStyle='#004C83';ctx.font='bold 13px Arial, sans-serif';ctx.fillText('STEEL TRANSFORMATION • RELIZANE',txX,88);
+  ctx.fillStyle='#475569';ctx.font='12px Arial, sans-serif';
+  ctx.fillText('Z.I Sidi Khettab, 48000 Relizane • +213 (0)5 60 81 16 00 • www.maghrebinox.dz',txX,110);
+  ctx.fillStyle='#F4F7FB';ctx.fillRect(740,32,402,102);ctx.strokeStyle='#D3DFEE';ctx.strokeRect(740,32,402,102);
+  ctx.fillStyle='#004C83';ctx.fillRect(740,32,7,102);
+  ctx.textAlign='right';
+  ctx.fillStyle='#004C83';ctx.font='bold 12px Arial, sans-serif';ctx.fillText(String(cfg.category||'DOCUMENT OFFICIEL').slice(0,40),1126,54);
+  ctx.fillStyle='#1A2440';ctx.font='bold 18px Arial, sans-serif';ctx.fillText(String(cfg.title||'DOCUMENT').slice(0,32),1126,80);
+  ctx.fillStyle='#004C83';ctx.font='bold 14px Arial, sans-serif';ctx.fillText('Réf: '+(cfg.ref||'—'),1126,104);
+  ctx.fillStyle='#475569';ctx.font='13px Arial, sans-serif';ctx.fillText('Date: '+(cfg.date||new Date().toLocaleDateString('fr-FR')),1126,124);
+  ctx.textAlign='left';
+  ctx.fillStyle='#004C83';ctx.fillRect(48,148,1094,3);
+  let y=166;
+  const stripHtml=h=>String(h||'').replace(/<\/tr>/gi,'\n').replace(/<\/t[dh]>/gi,' | ').replace(/<br\s*\/?>/gi,'\n').replace(/<\/div>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/[ \t]+/g,' ').trim();
+  const wrapLine=(txt,maxW)=>{
+    const words=txt.split(' '),lines=[];let cur='';
+    for(const w of words){const test=cur?cur+' '+w:w;if(ctx.measureText(test).width>maxW&&cur){lines.push(cur);cur=w;}else cur=test;}
+    if(cur)lines.push(cur);return lines;
+  };
+  if(cfg.kpis&&cfg.kpis.length){
+    const n=cfg.kpis.length,gap=14,kw=Math.floor((1094-gap*(n-1))/n);
+    cfg.kpis.forEach((k,i)=>{
+      const kx=48+i*(kw+gap);
+      ctx.fillStyle='#F8FAFC';ctx.fillRect(kx,y,kw,74);ctx.strokeStyle='#D8E3F0';ctx.strokeRect(kx,y,kw,74);
+      ctx.fillStyle='#004C83';ctx.fillRect(kx,y,kw,4);
+      ctx.fillStyle='#64748B';ctx.font='bold 11px Arial, sans-serif';ctx.fillText(String(k.l||'').toUpperCase().slice(0,22),kx+12,y+22);
+      ctx.fillStyle='#1A2440';ctx.font='bold 18px Arial, sans-serif';ctx.fillText(stripHtml(k.v).slice(0,20),kx+12,y+46);
+      ctx.fillStyle='#475569';ctx.font='11px Arial, sans-serif';ctx.fillText(stripHtml(k.s||'').slice(0,28),kx+12,y+64);
+    });
+    y+=90;
+  }
+  const sigOn=isDocSigEnabled(cfg.docKey||'DOC'),maxContentY=sigOn?1380:1570;
+  for(let i=0;i<(cfg.sections||[]).length&&y<maxContentY;i++){
+    const sc=cfg.sections[i];
+    ctx.fillStyle='#EFF5FB';ctx.fillRect(48,y,1094,30);ctx.strokeStyle='#DCE5F0';ctx.strokeRect(48,y,1094,30);
+    ctx.fillStyle='#004C83';ctx.fillRect(56,y+5,24,20);
+    ctx.fillStyle='#FFF';ctx.font='bold 12px Arial, sans-serif';ctx.textAlign='center';ctx.fillText(String(i+1).padStart(2,'0'),68,y+19);
+    ctx.textAlign='left';ctx.fillStyle='#1A2440';ctx.font='bold 13.5px Arial, sans-serif';ctx.fillText(String(sc.title||'').toUpperCase().slice(0,72),90,y+20);
+    y+=38;
+    ctx.fillStyle='#1E293B';ctx.font='13px Arial, sans-serif';
+    const rawLines=stripHtml(sc.html).split('\n').map(l=>l.replace(/\|\s*$/,'').trim()).filter(Boolean);
+    for(const rl of rawLines){
+      for(const wl of wrapLine(rl,1060)){
+        if(y>maxContentY)break;
+        ctx.fillText(wl,60,y);y+=20;
+      }
+      if(y>maxContentY)break;
+    }
+    y+=12;
+  }
+  if(sigOn){
+    const sigs=getEffectiveSignatories(cfg);
+    if(sigs.length){
+      const sy=Math.max(y+8,1410),sc=Math.min(sigs.length,4),gap=14,sw=Math.floor((1094-gap*(sc-1))/sc);
+      for(let i=0;i<sc;i++){
+        const s=sigs[i],sx=48+i*(sw+gap);
+        ctx.fillStyle='#FFF';ctx.fillRect(sx,sy,sw,140);ctx.strokeStyle='#CBD5E1';ctx.strokeRect(sx,sy,sw,140);
+        ctx.fillStyle='#F0F5FA';ctx.fillRect(sx,sy,sw,28);ctx.strokeRect(sx,sy,sw,28);
+        ctx.fillStyle='#004C83';ctx.font='bold 11px Arial, sans-serif';ctx.textAlign='center';
+        ctx.fillText(String(s.role||'').toUpperCase().slice(0,26),sx+sw/2,sy+18);
+        if(s.img){
+          const sim=await loadImg(s.img);
+          if(sim){const r=Math.min((sw-20)/sim.width,62/sim.height),dw=sim.width*r,dh=sim.height*r;ctx.drawImage(sim,sx+(sw-dw)/2,sy+34+(62-dh)/2,dw,dh);}
+          ctx.fillStyle='#1A2440';ctx.font='bold 12px Arial, sans-serif';ctx.fillText(String(s.name||'').slice(0,24),sx+sw/2,sy+114);
+          ctx.fillStyle='#059669';ctx.font='10.5px Arial, sans-serif';ctx.fillText('✓ Signé '+(s.at||''),sx+sw/2,sy+130);
+        }else{
+          ctx.strokeStyle='#94A3B8';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(sx+26,sy+94);ctx.lineTo(sx+sw-26,sy+94);ctx.stroke();ctx.setLineDash([]);
+          ctx.fillStyle='#1A2440';ctx.font='bold 12px Arial, sans-serif';ctx.fillText(String(s.name||'').slice(0,24),sx+sw/2,sy+114);
+          ctx.fillStyle='#94A3B8';ctx.font='italic 10.5px Arial, sans-serif';ctx.fillText('Signature (Optionnel)',sx+sw/2,sy+130);
+        }
+        ctx.textAlign='left';
+      }
+    }
+  }
+  ctx.fillStyle='#DCE5F0';ctx.fillRect(48,H-74,1094,2);
+  ctx.fillStyle='#64748B';ctx.font='12px Arial, sans-serif';ctx.textAlign='center';
+  ctx.fillText('SARL MAGHREB INOX au capital de 400 000 000,00 DZD • RC 14B1008862 • NIF 001416100886226 • Z.I Sidi Khettab, Relizane',W/2,H-46);
+  const fname=(cfg.fileName||((cfg.jobName||'Document_MaghrebInox')+'.pdf')).replace(/[^a-zA-Z0-9._-]+/g,'_');
+  const blob=jpegDataUrlToPdfBlob(cv.toDataURL('image/jpeg',0.91),W,H);
+  return new File([blob],fname.endsWith('.pdf')?fname:fname+'.pdf',{type:'application/pdf'});
+}
+async function renderAnyDocWebPdfFile(cfg){
+  if(cfg&&cfg.isProforma)return renderProformaWebPdfFile();
+  return renderGenericDocWebPdfFile(cfg);
+}
+async function execShareDocPdf(mode='share',target='',subject='',bodyText=''){
   if(!_curDocCfg)return;
   const full=buildOfficialStandaloneHtml(_curDocCfg);
   const fname=(_curDocCfg.fileName||((_curDocCfg.jobName||'Document_MaghrebInox')+'.pdf')).replace(/[^a-zA-Z0-9._-]+/g,'_');
@@ -1477,11 +1607,25 @@ function execShareDocPdf(mode='share',target='',subject='',bodyText=''){
   const body=bodyText||`Document officiel ${_curDocCfg.title||''} (${_curDocCfg.ref||''}) — SARL MAGHREB INOX.`;
   if(window.AndroidBridge&&typeof window.AndroidBridge.sharePdf==='function'){
     window.AndroidBridge.sharePdf(full,fname,mode,target,subj,body);
-    tt('Génération du PDF officiel...','gn');
+    tt(mode==='view'?'Ouverture du PDF sur l\'appareil...':'Génération du PDF pour partage vers vos applications...','gn');
     return;
   }
-  execPrintDoc();
-  tt('Utilisez "Enregistrer au format PDF" pour partager le fichier','in');
+  try{
+    const pdfFile=await renderAnyDocWebPdfFile(_curDocCfg);
+    if(mode!=='view'&&navigator.canShare&&navigator.canShare({files:[pdfFile]})){
+      await navigator.share({files:[pdfFile],title:subj,text:body});
+      tt('Fichier PDF partagé !','gn');
+      return;
+    }
+    const u=URL.createObjectURL(pdfFile);
+    if(mode==='view'){window.open(u,'_blank');}
+    else{const a=document.createElement('a');a.href=u;a.download=pdfFile.name;a.click();}
+    setTimeout(()=>URL.revokeObjectURL(u),6000);
+    tt(mode==='view'?'PDF ouvert !':'PDF généré et téléchargé — prêt à partager !','gn');
+  }catch(e){
+    execPrintDoc();
+    tt('Utilisez "Enregistrer au format PDF" pour partager le fichier','in');
+  }
 }
 
 function printHtmlDoc(bodyHtml,jobName){
@@ -2851,8 +2995,9 @@ async function renderProformaWebPdfFile(){
   drawTotRow(y+42,`T.V.A (${fN(t.tvaRate,0)}%)`,`${fN(t.tva,2)} ${t.cu}`,false);
   drawTotRow(y+84,'TOTAL T.T.C.',`${fN(t.ttc,2)} ${t.cu}`,true);
   y+=146;
-  // Sec 04 Signatures
-  y=drawSecHdr(y,'04','Signatures & Visas des Concernés');
+  // Sec 04 Signatures (Optionnel)
+  if(isDocSigEnabled(cfg.docKey||'DOC')&&sigs.length){
+  y=drawSecHdr(y,'04','Signatures & Visas (Optionnel)');
   const sc=Math.min(sigs.length,4),gap=16,sw=Math.floor((1094-gap*(sc-1))/sc);
   for(let i=0;i<sc;i++){
     const s=sigs[i],sx=48+i*(sw+gap);
@@ -2871,6 +3016,7 @@ async function renderProformaWebPdfFile(){
       ctx.fillStyle='#94A3B8';ctx.font='italic 11px Arial, sans-serif';ctx.fillText('Signature & Cachet',sx+sw/2,y+139);
     }
     ctx.textAlign='left';
+  }
   }
   // Footer
   ctx.fillStyle='#DCE5F0';ctx.fillRect(48,H-78,1094,2);
@@ -3210,8 +3356,8 @@ function openProformaShareM(channel='whatsapp',lang){
     </div>`:'')
     +`<div class='c bl' style='padding:9px'>
       <div class='fl'>
-        <div><b style='font-size:11px'>📄 ${E(pfPdfName())}</b><div class='ks'>Pièce jointe PDF officielle avec logo & ${signedCnt}/${sigs.length} signature(s)</div></div>
-        <button type='button' class='hb' onclick='previewProforma()'>${ic('edit',11)} Signer</button>
+        <div><b style='font-size:11px'>📄 ${E(pfPdfName())}</b><div class='ks'>PDF officiel avec logo • Signatures optionnelles (${signedCnt}/${sigs.length})</div></div>
+        <button type='button' class='hb' onclick='previewProforma()'>${ic('edit',11)} Aperçu</button>
       </div>
     </div>
     ${isWa
@@ -3224,7 +3370,7 @@ function openProformaShareM(channel='whatsapp',lang){
     <div class='f'><label>Message explicatif envoyé au client avec le PDF</label><textarea id='pfShMsg' rows='9' style='line-height:1.4;font-size:10.8px'>${E(msg)}</textarea></div>
     <div class='g2'>
       <button type='button' class='btn ${isWa?'gn':'bl'} bk' onclick="sendProformaWithPdf('${channel}')">${ic(isWa?'msg':'up',14)} ${isWa&&WA.mode!=='app'?'Envoyer PDF Direct (API)':'Envoyer PDF + Message'}</button>
-      <button type='button' class='btn ol bk' onclick='previewProforma()'>${ic('clip',14)} Aperçu & Signatures</button>
+      <button type='button' class='btn vi bk' onclick='shareProformaNative()'>${ic('ext',14)} Toutes les apps (PDF)</button>
     </div>`
   );
 }
@@ -4316,7 +4462,7 @@ function RND(fid){
 }
 window.miAppResume=()=>{syncMe();if(S.u){touchOnline();if(hasSB()&&navigator.onLine)pullCloud(true);if(hasGS()&&navigator.onLine)pullGS(true);}updDot();};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.miAppResume();});
-if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=32').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js?v=33').catch(()=>{});
 $('hi').src=IMG.mark;RND();if(hasSB())pullCloud(true);if(hasGS()||hasSheetId())pullGS(true);
 setInterval(()=>{if(document.hidden||!S.u||!navigator.onLine)return;if(hasSB())pullCloud(true);},10000);
 setInterval(()=>{if(document.hidden||!S.u||!navigator.onLine)return;if(hasGS())pullGS(true);},20000);
