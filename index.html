@@ -326,17 +326,25 @@ function li(p,w){
 function cq(id,ok){
   if(!can('cq'))return deny('cq');
   const v=S.val.find(x=>x.id==id);if(!v)return;
+  if(ok){
+    const qs=qcpStatusOfVal(v);
+    if(!qs.allOk){
+      tt(`QCP obligatoire (${qs.reqOk}/${qs.reqTotal}) : complétez les contrôles avant certification`,'er');
+      openCqRepM(v.id);
+      return;
+    }
+  }
   if(v.ty=='MP_OF'){
     v.cqSt=ok?'OK_CQ':'REJETE';v.cq=S.u.n;
     if(!ok)v.st='REJETE';
     else if(v.magSt=='OK_MAG')return finMpOf(v);
-    lg(`CQ MP ${S.u.n}: ${ok?'certifié':'rejeté'} ${v.id}`);sv(['val','of','log']);
+    lg(`CQ MP ${S.u.n}: ${ok?'certifié (QCP OK)':'rejeté'} ${v.id}`);sv(['val','of','log']);
     tt(ok?(v.magSt=='OK_MAG'?'MP validée':'Certifié CQ → attente Magasinier'):'MP rejetée par CQ',ok?'ok':'er');RND();return;
   }
   if(v.st!='ATT_CQ')return;
   v.st=ok?'OK_CQ':'REJETE';v.cq=S.u.n;
   if(v.ofId){const o=S.of.find(x=>x.id===v.ofId);if(o)o.st=ok?'OK_CQ':'REJETE';}const rp=S.rep.find(r=>r.valId===v.id);if(rp){rp.st=v.st;rp.cqBy=S.u.n;}
-  lg(`CQ ${S.u.n}: ${ok?'certifié':'rejeté'} ${v.id}`);sv(['val','of','log']);tt(ok?'Certifié CQ → Magasinier':'Rejeté par CQ',ok?'ok':'er');RND();
+  lg(`CQ ${S.u.n}: ${ok?'certifié (QCP OK)':'rejeté'} ${v.id}`);sv(['val','of','log']);tt(ok?'Certifié CQ (QCP conforme) → Magasinier':'Rejeté par CQ',ok?'ok':'er');RND();
 }
 function finMpOf(v){
   v.st='VALIDE';
@@ -822,66 +830,185 @@ function cqTypeOfVal(v){
   if(/refend/i.test(v.des||''))return'BREF';
   return'TUB';
 }
+const CQ_TESTS=[
+  // 1. END / NDT (7)
+  ['END','VT','Contrôle Visuel','Rayures, piqûres, oxydation, caniveaux, désalignement','Réception bobines/tôles, sortie ligne, avant/après brossage','Surface uniquement ; dépend de l\'éclairage'],
+  ['END','PT','Ressuage','Fissures débouchantes, porosités ouvertes','Cordons TIG/MIG/laser, zones reprises ou formées','Défauts ouverts uniquement ; surface propre exigée'],
+  ['END','ET','Courants de Foucault','Fissures surface/sous-cutanées, variations d\'épaisseur','Contrôle continu en ligne sur tubes soudés (Eddy Check)','Sensible à la géométrie et distance sonde-tube'],
+  ['END','UT','Ultrasons','Manques de pénétration, délaminages, inclusions internes','Tôles épaisses, fortes soudures, contrôles hors ligne','Atténuation sur inox austénitique à gros grain'],
+  ['END','RT','Radiographie','Soufflures, inclusions tungstène, manques de fusion internes','Qualification de soudage, dossiers critiques & expertises','Radioprotection, coût et temps d\'immobilisation'],
+  ['END','LT','Test d\'Étanchéité','Fuites traversantes (bulles, pression, hélium)','Tubes sous pression, circuits fluides et raccords','Ne localise pas toujours la profondeur du défaut'],
+  ['END','PMI/XRF','Spectrométrie Portable','Tri des nuances (304/304L, 316L, 430) et alliages','Prévention mélange nuances en stock et avant soudage','XRF standard moins précis sur le carbone léger'],
+  // 2. ED / DT (8)
+  ['ED','MACRO','Macro / Micrographie','Coupe transversale polie et attaque chimique','Pénétration, fusion, ZAT, absence de manque de collage','Qualification soudage et expertise défauts'],
+  ['ED','APLAT','Essai d\'Aplatissement','Écrasement progressif d\'un tronçon de tube','Ductilité du cordon et de la zone formée sans fissuration','Contrôle de lot tubes soudés'],
+  ['ED','EVAS','Évasement / Cintrage','Déformation à froid (mandrin ou pliage)','Aptitude au formage et tenue de la soudure en traction','Validation aptitude à la transformation'],
+  ['ED','TRACT','Essai de Traction','Mise en tension jusqu\'à rupture d\'éprouvette','Limite d\'élasticité (Rp0,2), résistance (Rm), allongement (A%)','Conformité mécanique métal de base & joint'],
+  ['ED','DUR','Essai de Dureté','Empreinte sous charge HV / HB / HRC (cordon, ZAT, base)','Écrouissage excessif, surchauffe, précipitations structurales','Réglage paramètres TIG / MIG / Laser'],
+  ['ED','CHARPY','Résilience (Charpy)','Rupture par choc sur éprouvette entaillée','Ténacité et résistance à la fragilisation (basse T°)','Applications sévères ou cryogéniques'],
+  ['ED','CORR','Corrosion Intergranulaire','Immersion en milieu normalisé accéléré','Sensibilisation aux carbures de chrome en ZAT après soudage','Validation thermique et résistance corrosion'],
+  ['ED','OES','Analyse Chimique Labo','Spectrométrie étincelage (OES laboratoire)','Composition exacte (C, Cr, Ni, Mo) vs certificat EN 10204','Réception matière et litiges nuance'],
+  // 3. DIM & SOUD (6)
+  ['DIM','LONG','Mesure de Longueur','Mètre ruban étalonné, banc de coupe, codeur ligne','Longueur standard (6000 mm tubes / formats tôles), équerrage coupe','Refendage, coupe en ligne & expédition'],
+  ['DIM','LARG','Mesure de Largeur','Mètre ruban, pied à coulisse, jauge largeur refendage','Largeur bobines refendues (1000/1250/1500 mm) et feuillards formage','Réception bobines & refendage'],
+  ['DIM','EP','Mesure d\'Épaisseur','Micromètre (palmer), jauge ultrasons (UT), capteur laser','Épaisseur nominale (1 à 4 mm) sur rives et centre selon ISO 9445','Réception, refendage & contrôle final'],
+  ['DIM','GEOM','Diamètre, Section & Ovalisation','Pied à coulisse, micromètre, comparateur, gabarit','Diamètre ext. tube rond, côtés carré/rectangulaire, rectitude','Formage & sortie ligne soudage'],
+  ['SOUD','SOUD-P','Paramètres Soudage (TIG/MIG/Laser)','Pupitre générateur, débitmètre gaz, pince ampèremétrique','Intensité (A), tension (V), vitesse d\'avance, débit Argon (envers/endroit)','Poste soudage en continu'],
+  ['SOUD','SOUD-G','Géométrie & Aspect Cordon','Jauge de soudure, contrôle visuel (VT), loupe éclairante','Surépaisseur cordon, largeur bain, alignement bords, couleur oxydation ZAT','Sortie poste soudage & avant brossage']
+];
+const CQ_QCP=[
+  {id:'Q1_PMI',st:1,step:'1. Réception & Refendage',ty:'END',name:'Contrôle documentaire + PMI / XRF',freq:'Chaque bobine / lot',crit:'Nuance conforme (304L/316L/430) au certificat EN 10204',rec:'Bon de réception',stat:'Obligatoire',req:true},
+  {id:'Q1_DIM',st:1,step:'1. Réception & Refendage',ty:'DIM',name:'Mesure Largeur, Longueur & Épaisseur (palmer/mètre)',freq:'Démarrage + chaque bobine',crit:'Largeur (1000/1250/1500 mm), longueur et épaisseur selon ISO 9445',rec:'Fiche contrôle entrée',stat:'Obligatoire',req:true},
+  {id:'Q1_VT',st:1,step:'1. Réception & Refendage',ty:'END',name:'Contrôle Visuel (VT) surface & rives',freq:'100% bobines / tôles',crit:'Absence de rayures profondes, bavures de refendage, oxydation',rec:'Fiche contrôle entrée',stat:'Obligatoire',req:true},
+  {id:'Q1_UT',st:1,step:'1. Réception & Refendage',ty:'END',name:'Contrôle Ultrasons (UT) internes',freq:'Sur fortes épaisseurs',crit:'Absence de délaminage ou inclusions internes',rec:'Rapport métrologie',stat:'Selon épaisseur',req:false},
+  {id:'Q2_SOUD',st:2,step:'2. Formage & Soudage Tube',ty:'SOUD',name:'Réglage & suivi Soudage (TIG / MIG / Laser + Argon)',freq:'Démarrage + continu',crit:'Intensité, vitesse, débit Argon (envers/endroit) conformes fiche réglage',rec:'Fiche poste soudage',stat:'Obligatoire',req:true},
+  {id:'Q2_ET',st:2,step:'2. Formage & Soudage Tube',ty:'END',name:'Courants de Foucault en ligne (ET)',freq:'100% en continu',crit:'Aucun signal défaut dépassant le seuil d\'étalonnage',rec:'Log Eddy Check',stat:'Obligatoire',req:true},
+  {id:'Q2_VT',st:2,step:'2. Formage & Soudage Tube',ty:'END',name:'Contrôle Visuel cordon & jauge soudure (VT)',freq:'Continu / Démarrage',crit:'Cordon régulier, couleur paille/argent, zéro caniveau ni manque fusion',rec:'Fiche poste soudage',stat:'Obligatoire',req:true},
+  {id:'Q2_APLAT',st:2,step:'2. Formage & Soudage Tube',ty:'ED',name:'Essai d\'aplatissement tube soudé',freq:'Démarrage + par lot',crit:'Aucune fissure dans la soudure ni dans la zone pliée',rec:'Registre labo atelier',stat:'Obligatoire',req:true},
+  {id:'Q2_MACRO',st:2,step:'2. Formage & Soudage Tube',ty:'ED',name:'Macrographie & Dureté (HV)',freq:'Réglage / Changement',crit:'Pénétration complète, ZAT maîtrisée, dureté conforme',rec:'Rapport qualification',stat:'Qualification',req:false},
+  {id:'Q3_DIM',st:3,step:'3. Finition, Coupe & Brossage',ty:'DIM',name:'Mesure Longueur coupe, Diamètre/Section & Épaisseur',freq:'Échantillonnage lot',crit:'Longueur (6000 mm), diamètre, ovalisation et épaisseur conformes',rec:'Fiche dimensionnelle',stat:'Obligatoire',req:true},
+  {id:'Q3_VT',st:3,step:'3. Finition, Coupe & Brossage',ty:'END',name:'Contrôle Visuel grain & état de surface (VT)',freq:'100% en sortie',crit:'Grain uniforme (Scotch-Brite), zéro trace de meulage brute',rec:'Fiche contrôle final',stat:'Obligatoire',req:true},
+  {id:'Q3_PT',st:3,step:'3. Finition, Coupe & Brossage',ty:'END',name:'Ressuage (PT) sur zones reprises',freq:'Sur reprise soudure',crit:'Zéro indication linéaire ou fissure débouchante',rec:'PV Ressuage',stat:'Si reprise',req:false},
+  {id:'Q4_VT',st:4,step:'4. Litige / Retour Client',ty:'END',name:'Constat Visuel + Photos avant/après brossage',freq:'Chaque retour client',crit:'Différenciation oxydation superficielle stockage vs défaut métal',rec:'Rapport retour Word',stat:'Litige client',req:false},
+  {id:'Q4_PT',st:4,step:'4. Litige / Retour Client',ty:'END',name:'Ressuage (PT) sur fissures suspectes',freq:'Sur pièces litigieuses',crit:'Confirmation ou infirmation d\'une fissure débouchante',rec:'Dossier réclamation',stat:'Litige client',req:false},
+  {id:'Q4_OES',st:4,step:'4. Litige / Retour Client',ty:'ED',name:'Analyse OES Labo / Micrographie témoin',freq:'Si contestation nuance',crit:'Preuve analytique de conformité de la nuance livrée',rec:'Rapport expertise',stat:'Expertise',req:false}
+];
+function qcpChecksForVal(v){
+  const tk=cqTypeOfVal(v);
+  if(tk=='MP'||tk=='BREF')return CQ_QCP.filter(x=>x.st===1);
+  if(tk=='TOL')return CQ_QCP.filter(x=>x.st===1||x.st===3);
+  return CQ_QCP.filter(x=>x.st===2||x.st===3);
+}
+function qcpStatusOfVal(v){
+  const checks=qcpChecksForVal(v),req=checks.filter(x=>x.req),res=(v&&v.qcp)||{};
+  const reqOk=req.filter(x=>res[x.id]==='OK').length;
+  const reqNc=req.filter(x=>res[x.id]==='NC').length;
+  return{checks,reqTotal:req.length,reqOk,reqNc,allOk:req.length>0&&reqOk===req.length&&reqNc===0};
+}
 function openCqPlanM(k){
-  const tk=k&&CQ_PLANS[k]?k:'TUB',pl=CQ_PLANS[tk];
+  const tk=k||'QCP';
+  const nav=`<div class='cr wrap' style='margin-bottom:8px'>${[['QCP','QCP Process (15)'],['TESTS','END / ED / DIM (21)'],['MP','ENG 58 MP'],['TOL','ENG 59 Tôle'],['BREF','ENG 60 Ref.'],['TUB','ENG 61 Tube']].map(([x,l])=>`<button class='ch ${tk==x?'on':''}' onclick="openCqPlanM('${x}')">${l}</button>`).join('')}</div>`;
+  if(tk=='QCP'){
+    const stg=[1,2,3,4];
+    om(`${ic('shield',16)} Plan de Contrôle Process (QCP)`,
+      nav+`<div class='c bl ks' style='padding:7px 9px'><b>Récapitulatif QCP :</b> 9 END • 3 ED • 3 Dim/Soudage — Les contrôles <b>Obligatoires</b> doivent être validés par le Contrôleur Qualité avant toute certification de lot.</div>`
+      +stg.map(s=>{
+        const items=CQ_QCP.filter(x=>x.st===s);
+        return `<div class='st' style='margin-top:6px'><span>${E(items[0].step)}</span><span class='bg b-sv'>${items.length}</span></div>`
+          +items.map(x=>`<div class='c ${x.req?'bl':''}' style='padding:8px'><div class='fl'><div class='fr'><span class='bg ${x.ty=='ED'?'b-rd':x.ty=='SOUD'?'b-vi':x.ty=='DIM'?'b-gn':'b-bl'}'>${x.ty}</span><b style='font-size:10.8px'>${E(x.name)}</b></div><span class='bg ${x.req?'b-rd':'b-sv'}'>${E(x.stat)}</span></div><div class='ks' style='margin-top:3px'>Fréq : <b>${E(x.freq)}</b> • Enreg : ${E(x.rec)}</div><div class='ks' style='color:var(--tx);margin-top:2px'>Critère : ${E(x.crit)}</div></div>`).join('');
+      }).join('')
+      +`<button class='btn bl bk' style='margin-top:8px' onclick="printCqPlan('QCP')">${ic('print',14)} Imprimer QCP Process</button>`);
+    return;
+  }
+  if(tk=='TESTS'){
+    const cats=[['END','1. Essais Non Destructifs (END / NDT)','b-bl'],['ED','2. Essais Destructifs (ED / DT)','b-rd'],['DIM','3. Mesures Dimensionnelles (ISO 9445)','b-gn'],['SOUD','3. Contrôle du Soudage (TIG/MIG/Laser)','b-vi']];
+    om(`${ic('shield',16)} Référentiel END / ED / DIM / SOUD`,
+      nav+`<div class='ks' style='margin-bottom:4px'>Périmètre : Bobines refendues • Tôles (2B/BA/Brossées) • Formage & Soudage tubes (Argon)</div>`
+      +cats.map(([c,lbl,cl])=>{
+        const items=CQ_TESTS.filter(x=>x[0]===c);
+        return `<div class='st' style='margin-top:6px'><span>${lbl}</span><span class='bg ${cl}'>${items.length}</span></div>`
+          +items.map(r=>`<div class='c' style='padding:8px'><div class='fl'><b style='font-size:11px'>${E(r[1])} — ${E(r[2])}</b><span class='bg ${cl}'>${r[0]}</span></div><div class='ks' style='color:var(--tx);margin-top:3px'>${E(r[3])}</div><div class='ks' style='margin-top:2px'><b>Application :</b> ${E(r[4])}</div><div class='ks'><b>Note / Étape :</b> ${E(r[5])}</div></div>`).join('');
+      }).join('')
+      +`<button class='btn bl bk' style='margin-top:8px' onclick="printCqPlan('TESTS')">${ic('print',14)} Imprimer Référentiel END / ED</button>`);
+    return;
+  }
+  const pl=CQ_PLANS[tk]||CQ_PLANS.TUB;
   om(`${ic('shield',16)} ${pl.code}`,
-    `<div class='cr wrap' style='margin-bottom:8px'>${[['MP','MP (ENG 58)'],['TOL','Tôle (ENG 59)'],['BREF','Refendue (ENG 60)'],['TUB','Tube (ENG 61)']].map(([x,l])=>`<button class='ch ${tk==x?'on':''}' onclick="openCqPlanM('${x}')">${l}</button>`).join('')}</div>`+
-    `<div class='ks' style='margin-bottom:6px'><b>${E(pl.title)}</b> • Date d'effet : 01/01/2023 • V00</div>`+
+    nav+`<div class='ks' style='margin-bottom:6px'><b>${E(pl.title)}</b> • Date d'effet : 01/01/2023 • V00</div>`+
     `<div style='display:flex;flex-direction:column;gap:6px'>${pl.rows.map(r=>`<div class='c' style='padding:8px'><div class='fl'><b style='font-size:11px'>${E(r[0])}</b><span class='bg b-bl'>${E(r[1])}</span></div><div class='ks'>Moyen: <b>${E(r[3])}</b> • Fréq: <b>${E(r[4])}</b></div><div class='ks' style='color:var(--tx);margin-top:3px'>${E(r[5])}</div></div>`).join('')}</div>`+
     `<button class='btn bl bk' style='margin-top:8px' onclick="printCqPlan('${tk}')">${ic('print',14)} Imprimer Plan de Contrôle</button>`);
 }
 function printCqPlan(tk){
+  if(tk=='QCP'){
+    const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Contrôle Qualité</div><div style='text-align:center'><h3>PLAN DE CONTRÔLE PROCESS INOX (QCP)</h3><b>END • ED • Dimensionnel • Soudage</b></div><div style='text-align:right'>9 END • 3 ED • 3 Dim/Soud</div></div>`
+      +`<table><thead><tr><th>Étape</th><th>Type</th><th>Contrôle / Essai</th><th>Fréquence</th><th>Critère d'acceptation</th><th>Enregistrement</th><th>Statut</th></tr></thead><tbody>${CQ_QCP.map(x=>`<tr><td>${E(x.step)}</td><td><b>${x.ty}</b></td><td>${E(x.name)}</td><td>${E(x.freq)}</td><td>${E(x.crit)}</td><td>${E(x.rec)}</td><td><b>${E(x.stat)}</b></td></tr>`).join('')}</tbody></table>`;
+    return printHtmlDoc(h,'QCP-Process-MaghrebInox');
+  }
+  if(tk=='TESTS'){
+    const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Fiche Technique Qualité</div><div style='text-align:center'><h3>RÉFÉRENTIEL END, ED, MESURES & SOUDAGE</h3><b>Norme ISO 9445</b></div><div style='text-align:right'>21 Méthodes</div></div>`
+      +`<table><thead><tr><th>Cat.</th><th>Code</th><th>Méthode / Paramètre</th><th>Principe / Défauts / Instruments</th><th>Application / Tolérances</th><th>Limites / Contexte</th></tr></thead><tbody>${CQ_TESTS.map(r=>`<tr>${r.map(c=>`<td>${E(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    return printHtmlDoc(h,'Referentiel-END-ED-MaghrebInox');
+  }
   const pl=CQ_PLANS[tk]||CQ_PLANS.TUB;
   const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Système Management Qualité</div><div style='text-align:center'><h3>${E(pl.title)}</h3><b>${E(pl.code)}</b></div><div style='text-align:right'>Date : 01/01/2023<br>Version : 00</div></div>`
     +`<table><thead><tr><th>Propriété</th><th>Norme</th><th>Unité</th><th>Moyen</th><th>Fréquence</th><th>Performance / Tolérance</th></tr></thead><tbody>${pl.rows.map(r=>`<tr>${r.map(c=>`<td>${E(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   printHtmlDoc(h,'Plan-CQ-'+tk);
 }
+function setQcpRes(valId,code,state){
+  if(!can('cq'))return deny('cq');
+  const v=S.val.find(x=>x.id===valId);if(!v)return;
+  if(!v.qcp)v.qcp={};
+  v.qcp[code]=state;
+  sv(['val']);openCqRepM(valId);
+}
+function markAllReqQcpOk(valId){
+  if(!can('cq'))return deny('cq');
+  const v=S.val.find(x=>x.id===valId);if(!v)return;
+  if(!v.qcp)v.qcp={};
+  qcpChecksForVal(v).filter(x=>x.req).forEach(x=>v.qcp[x.id]='OK');
+  sv(['val']);tt('Essais QCP obligatoires validés Conformes','gn');openCqRepM(valId);
+}
 function openCqRepM(valId){
   const v=S.val.find(x=>x.id===valId);if(!v)return;
   const tk=cqTypeOfVal(v),pl=CQ_PLANS[tk],cr=v.cqRep||{};
+  const qs=qcpStatusOfVal(v),qres=v.qcp||{},canCQ=can('cq');
+  const qcpHtml=`<div class='c ${qs.allOk?'gn':'rd'}' style='padding:8px'>`
+    +`<div class='fl'><b style='font-size:11px'>${ic('shield',13)} Conformité QCP Obligatoire (${qs.reqOk}/${qs.reqTotal})</b>${canCQ&&!qs.allOk?`<button type='button' class='hb' style='border-color:var(--gn);color:var(--gn)' onclick="markAllReqQcpOk('${v.id}')">${ic('ok',11)} Tout OK</button>`:`<span class='bg ${qs.allOk?'b-gn':'b-rd'}'>${qs.allOk?'Prêt CQ':'Requis'}</span>`}</div>`
+    +`<div style='display:flex;flex-direction:column;gap:5px;margin-top:6px'>${qs.checks.map(x=>{
+      const st=qres[x.id]||'';
+      return`<div style='background:var(--bg);border:1px solid ${st=='OK'?'var(--gn)':st=='NC'?'var(--rd)':'var(--bd)'};border-radius:10px;padding:6px 8px'><div class='fl'><div class='fr' style='min-width:0;flex:1'><span class='bg ${x.ty=='ED'?'b-rd':x.ty=='SOUD'?'b-vi':x.ty=='DIM'?'b-gn':'b-bl'}'>${x.ty}</span><b style='font-size:10.3px'>${E(x.name)}</b></div><span class='bg ${x.req?'b-rd':'b-sv'}'>${x.req?'Oblig.':'Opt.'}</span></div><div class='ks' style='margin-top:2px'>${E(x.crit)} <span style='color:var(--dm)'>(${E(x.freq)})</span></div>${canCQ?`<div class='fr' style='margin-top:5px'><button type='button' class='ch ${st=='OK'?'gn':''}' onclick="setQcpRes('${v.id}','${x.id}','OK')">✓ Conforme</button><button type='button' class='ch ${st=='NC'?'rd':''}' onclick="setQcpRes('${v.id}','${x.id}','NC')">✕ NC</button>${!x.req?`<button type='button' class='ch ${st=='NA'?'on':''}' onclick="setQcpRes('${v.id}','${x.id}','NA')">N/A</button>`:''}</div>`:`<div class='ks' style='margin-top:3px'>Résultat : <b>${st||'En attente'}</b></div>`}</div>`;
+    }).join('')}</div></div>`;
   let flds='';
   if(tk=='MP'){
-    flds=`<div class='g2'><div class='f'><label>Aspect Général</label><input id='cr1' value='${E(cr.c1||'Conforme')}'></div><div class='f'><label>Prop. Chimiques (Cert.)</label><input id='cr2' value='${E(cr.c2||'Conforme EN 10088-2')}'></div></div>`
+    flds=`<div class='g2'><div class='f'><label>Aspect Général (VT)</label><input id='cr1' value='${E(cr.c1||'Conforme')}'></div><div class='f'><label>PMI / XRF & Chimique (EN 10204)</label><input id='cr2' value='${E(cr.c2||'Conforme EN 10088-2')}'></div></div>`
       +`<div class='g2'><div class='f'><label>Prop. Mécaniques</label><input id='cr3' value='${E(cr.c3||'Conforme')}'></div><div class='f'><label>Finition Surface (2B/2R)</label><input id='cr4' value='${E(cr.c4||'2B Conforme')}'></div></div>`
-      +`<div class='g3'><div class='f'><label>Largeur mesurée (mm)</label><input id='cr5' value='${E(cr.c5||'Conforme')}'></div><div class='f'><label>Épaisseur mesurée (mm)</label><input id='cr6' value='${E(cr.c6||'Conforme')}'></div><div class='f'><label>Poids mesuré (kg)</label><input id='cr7' value='${E(cr.c7||String(v.kg||''))}'></div></div>`;
+      +`<div class='g3'><div class='f'><label>Largeur (mm)</label><input id='cr5' value='${E(cr.c5||'Conforme')}'></div><div class='f'><label>Épaisseur (mm)</label><input id='cr6' value='${E(cr.c6||'Conforme')}'></div><div class='f'><label>Poids (kg)</label><input id='cr7' value='${E(cr.c7||String(v.kg||''))}'></div></div>`;
   }else if(tk=='TOL'){
-    flds=`<div class='g2'><div class='f'><label>Largeur / Longueur (mm)</label><input id='cr1' value='${E(cr.c1||'Conforme ISO 9445-2')}'></div><div class='f'><label>État de surface</label><input id='cr2' value='${E(cr.c2||'Conforme')}'></div></div>`
+    flds=`<div class='g2'><div class='f'><label>Largeur / Longueur (ISO 9445)</label><input id='cr1' value='${E(cr.c1||'Conforme ISO 9445-2')}'></div><div class='f'><label>État de surface / Grain (VT)</label><input id='cr2' value='${E(cr.c2||'Conforme')}'></div></div>`
       +`<div class='g2'><div class='f'><label>Planéité (WAV ≤ 0.03)</label><input id='cr3' value='${E(cr.c3||'Conforme')}'></div><div class='f'><label>Plastification & Découpe</label><input id='cr4' value='${E(cr.c4||'Conforme')}'></div></div>`
       +`<div class='g2'><div class='f'><label>Cerclage & Étiquetage</label><input id='cr5' value='${E(cr.c5||'Conforme')}'></div><div class='f'><label>Nb Tôles / Poids</label><input id='cr6' value='${E(cr.c6||String(v.q||''))}'></div></div>`;
   }else if(tk=='BREF'){
-    flds=`<div class='g2'><div class='f'><label>Largeur mesurée (mm)</label><input id='cr1' value='${E(cr.c1||'Conforme EN 9445-1')}'></div><div class='f'><label>Découpe (sans bavures)</label><input id='cr2' value='${E(cr.c2||'Conforme')}'></div></div>`
-      +`<div class='g2'><div class='f'><label>État de surface</label><input id='cr3' value='${E(cr.c3||'Conforme')}'></div><div class='f'><label>Cerclage & Étiquetage</label><input id='cr4' value='${E(cr.c4||'Conforme')}'></div></div>`
-      +`<div class='g2'><div class='f'><label>Poids (kg)</label><input id='cr5' value='${E(cr.c5||String(v.q||v.kg||''))}'></div><div class='f'><label>Conformité</label><input id='cr6' value='${E(cr.c6||'Conforme')}'></div></div>`;
+    flds=`<div class='g2'><div class='f'><label>Largeur mesurée (EN 9445-1)</label><input id='cr1' value='${E(cr.c1||'Conforme EN 9445-1')}'></div><div class='f'><label>Découpe (sans bavures)</label><input id='cr2' value='${E(cr.c2||'Conforme')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>État de surface (VT)</label><input id='cr3' value='${E(cr.c3||'Conforme')}'></div><div class='f'><label>Cerclage & Étiquetage</label><input id='cr4' value='${E(cr.c4||'Conforme')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Poids (kg)</label><input id='cr5' value='${E(cr.c5||String(v.q||v.kg||''))}'></div><div class='f'><label>PMI / Nuance</label><input id='cr6' value='${E(cr.c6||'Conforme')}'></div></div>`;
   }else{
-    flds=`<div class='g2'><div class='f'><label>État de Surface</label><input id='cr1' value='${E(cr.c1||'Exempt défaut visuel')}'></div><div class='f'><label>Dimension & Forme (Ø/A×B)</label><input id='cr2' value='${E(cr.c2||'Conforme ISO 1127')}'></div></div>`
-      +`<div class='g2'><div class='f'><label>Longueur (6000 -0/+10 mm)</label><input id='cr3' value='${E(cr.c3||'6000 mm')}'></div><div class='f'><label>Essai d\'évasement (+30% Dex)</label><input id='cr4' value='${E(cr.c4||'Conforme')}'></div></div>`
-      +`<div class='g2'><div class='f'><label>Alignement (≤0.0015L) & Découpe</label><input id='cr5' value='${E(cr.c5||'Sans bavure')}'></div><div class='f'><label>Soudage NDT (Eddycheck)</label><input id='cr6' value='${E(cr.c6||'OK Eddycheck')}'></div></div>`
-      +`<div class='g2'><div class='f'><label>Finition & Marquage</label><input id='cr7' value='${E(cr.c7||'Conforme')}'></div><div class='f'><label>Cerclage & Étiquetage</label><input id='cr8' value='${E(cr.c8||'Conforme')}'></div></div>`;
+    flds=`<div class='g2'><div class='f'><label>Soudage TIG/MIG/Laser + Argon</label><input id='cr1' value='${E(cr.c1||'Paramètres & Argon OK')}'></div><div class='f'><label>Dimension & Ovalisation (Ø/A×B)</label><input id='cr2' value='${E(cr.c2||'Conforme ISO 1127')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Longueur (6000 -0/+10 mm)</label><input id='cr3' value='${E(cr.c3||'6000 mm')}'></div><div class='f'><label>Aplatissement / Évasement (ED)</label><input id='cr4' value='${E(cr.c4||'Sans fissure')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Cordon (VT) & Découpe</label><input id='cr5' value='${E(cr.c5||'Cordon régulier, sans bavure')}'></div><div class='f'><label>Courants de Foucault (ET Eddycheck)</label><input id='cr6' value='${E(cr.c6||'OK Eddycheck 100%')}'></div></div>`
+      +`<div class='g2'><div class='f'><label>Grain Brossage (Scotch-Brite)</label><input id='cr7' value='${E(cr.c7||'Uniforme')}'></div><div class='f'><label>Cerclage & Étiquetage</label><input id='cr8' value='${E(cr.c8||'Conforme')}'></div></div>`;
   }
-  om(`${ic('shield',16)} ${pl.repCode}`,
-    `<div class='fl ks' style='margin-bottom:6px'><span><b>${E(v.des)}</b> • ${v.id}</span><button type='button' class='hb' onclick="openCqPlanM('${tk}')">${ic('shield',11)} Plan CQ</button></div>`
-    +flds
+  const pendCQ=canCQ&&(v.st=='ATT_CQ'||(v.ty=='MP_OF'&&v.cqSt=='ATT_CQ'));
+  om(`${ic('shield',16)} Contrôle QCP & ${pl.repCode}`,
+    `<div class='fl ks' style='margin-bottom:4px'><span><b>${E(v.des)}</b> • ${v.id}</span><div class='fr'><button type='button' class='hb' onclick="openCqPlanM('QCP')">${ic('shield',11)} QCP</button><button type='button' class='hb' onclick="openCqPlanM('TESTS')">END/ED</button></div></div>`
+    +qcpHtml+flds
     +`<div class='f'><label>Remarque Contrôle Qualité</label><input id='crNt' value='${E(cr.nt||'')}'></div>`
-    +`<div class='g2'><button class='btn gn bk' onclick="saveCqRep('${v.id}')">${ic('ok',14)} Enregistrer</button><button class='btn bl bk' onclick="saveCqRep('${v.id}',1)">${ic('print',14)} Enreg. & Imprimer</button></div>`);
+    +`<div class='g2'><button class='btn ol bk' onclick="saveCqRep('${v.id}')">${ic('ok',14)} Enregistrer</button><button class='btn bl bk' onclick="saveCqRep('${v.id}',1)">${ic('print',14)} Enreg. & Imprimer</button></div>`
+    +(pendCQ?`<div class='g2'>${qs.allOk?`<button class='btn gn bk' onclick="saveCqRep('${v.id}',0,1)">${ic('shield',14)} Enreg. & Certifier CQ</button>`:`<button class='btn ol bk' disabled style='opacity:.55'>Validez QCP (${qs.reqOk}/${qs.reqTotal})</button>`}<button class='btn rd bk' onclick="saveCqRep('${v.id}',0,-1)">${ic('x',14)} Rejeter CQ</button></div>`:''));
 }
-function saveCqRep(valId,doPrint){
+function saveCqRep(valId,doPrint,certAction){
   const v=S.val.find(x=>x.id===valId);if(!v)return;
   v.cqRep={tk:cqTypeOfVal(v),dt:new Date().toISOString().slice(0,10),by:S.u.n,c1:$('cr1')?.value||'',c2:$('cr2')?.value||'',c3:$('cr3')?.value||'',c4:$('cr4')?.value||'',c5:$('cr5')?.value||'',c6:$('cr6')?.value||'',c7:$('cr7')?.value||'',c8:$('cr8')?.value||'',nt:$('crNt')?.value||''};
-  sv(['val']);cm();tt('Rapport CQ enregistré','gn');
+  sv(['val']);cm();
+  if(certAction===1){cq(valId,1);return;}
+  if(certAction===-1){cq(valId,0);return;}
+  tt('Rapport CQ enregistré','gn');
   if(doPrint)printCqRepDirect(valId);else RND();
 }
 function printCqRepDirect(valId){
   const v=S.val.find(x=>x.id===valId);if(!v)return;
-  const tk=cqTypeOfVal(v),pl=CQ_PLANS[tk],cr=v.cqRep||{};
+  const tk=cqTypeOfVal(v),pl=CQ_PLANS[tk],cr=v.cqRep||{},qs=qcpStatusOfVal(v),qres=v.qcp||{};
   const rows=tk=='MP'
-    ?[['I. Aspect Général',cr.c1||''],['II. Propriétés chimiques',cr.c2||''],['III. Propriétés mécaniques',cr.c3||''],['IV. Largeur (mm)',cr.c5||''],['IV. Épaisseur (mm)',cr.c6||''],['IV. Poids (kg)',cr.c7||v.kg||''],['V. Finition de surface',cr.c4||'']]
+    ?[['I. Aspect Général (VT)',cr.c1||''],['II. PMI / XRF & Chimique',cr.c2||''],['III. Propriétés mécaniques',cr.c3||''],['IV. Largeur (mm)',cr.c5||''],['IV. Épaisseur (mm)',cr.c6||''],['IV. Poids (kg)',cr.c7||v.kg||''],['V. Finition de surface',cr.c4||'']]
     :tk=='TOL'
-    ?[['Largeur / Longueur',cr.c1||''],['État de surface',cr.c2||''],['Planéité (WAV≤0.03)',cr.c3||''],['Plastification & Découpe',cr.c4||''],['Cerclage & Étiquetage',cr.c5||''],['Nombre tôles / Poids',cr.c6||v.q||''],['Non Conforme / Déchets',`${v.nc||0} / ${v.dec||0}`]]
+    ?[['Largeur / Longueur (ISO 9445)',cr.c1||''],['État de surface / Grain (VT)',cr.c2||''],['Planéité (WAV≤0.03)',cr.c3||''],['Plastification & Découpe',cr.c4||''],['Cerclage & Étiquetage',cr.c5||''],['Nombre tôles / Poids',cr.c6||v.q||''],['Non Conforme / Déchets',`${v.nc||0} / ${v.dec||0}`]]
     :tk=='BREF'
-    ?[['Largeur mesurée',cr.c1||''],['Découpe',cr.c2||''],['État de surface',cr.c3||''],['Cerclage & Étiquetage',cr.c4||''],['Poids (kg)',cr.c5||v.q||v.kg||''],['Conformité',cr.c6||'']]
-    :[['État de surface',cr.c1||''],['Dimension et forme',cr.c2||''],['Longueur (6000mm)',cr.c3||''],['Essai d\'évasement (+30% Dex)',cr.c4||''],['Alignement & Découpe',cr.c5||''],['Soudage NDT (Eddycheck)',cr.c6||''],['Finition & Marquage',cr.c7||''],['Cerclage & Étiquetage',cr.c8||''],['Non Conforme / Déchets',`${v.nc||0} / ${v.dec||0}`]];
-  const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Service Qualité</div><div style='text-align:center'><h3>RAPPORT DE CONTRÔLE</h3><b>${E(pl.repCode)}</b></div><div style='text-align:right'>Date : ${E(cr.dt||v.dt)}<br>Lot : <b>${E(v.id)}</b></div></div>`
+    ?[['Largeur mesurée (EN 9445-1)',cr.c1||''],['Découpe',cr.c2||''],['État de surface (VT)',cr.c3||''],['Cerclage & Étiquetage',cr.c4||''],['Poids (kg)',cr.c5||v.q||v.kg||''],['PMI / Conformité',cr.c6||'']]
+    :[['Soudage TIG/MIG/Laser + Argon',cr.c1||''],['Dimension & Ovalisation',cr.c2||''],['Longueur (6000mm)',cr.c3||''],['Aplatissement / Évasement (ED)',cr.c4||''],['Cordon (VT) & Découpe',cr.c5||''],['Courants de Foucault (ET Eddycheck)',cr.c6||''],['Grain Brossage (Scotch-Brite)',cr.c7||''],['Cerclage & Étiquetage',cr.c8||''],['Non Conforme / Déchets',`${v.nc||0} / ${v.dec||0}`]];
+  const qcpTbl=`<div class='box'><b>Conformité Plan de Contrôle Process (QCP) — ${qs.reqOk}/${qs.reqTotal} Obligatoires validés :</b>`
+    +`<table><thead><tr><th>Type</th><th>Contrôle / Essai</th><th>Statut</th><th>Critère</th><th>Résultat</th></tr></thead><tbody>${qs.checks.map(x=>`<tr><td><b>${x.ty}</b></td><td>${E(x.name)}</td><td>${E(x.stat)}</td><td>${E(x.crit)}</td><td><b>${qres[x.id]||'—'}</b></td></tr>`).join('')}</tbody></table></div>`;
+  const h=`<div class='hdr'><div><b>SARL MAGHREB INOX</b><br>Service Qualité</div><div style='text-align:center'><h3>RAPPORT DE CONTRÔLE QUALITÉ</h3><b>${E(pl.repCode)} • QCP Process</b></div><div style='text-align:right'>Date : ${E(cr.dt||v.dt)}<br>Lot : <b>${E(v.id)}</b></div></div>`
     +`<div class='box'><b>Article / Bobine :</b> ${E(v.des)} • <b>Machine :</b> ${E(v.m||'-')} • <b>Opérateur :</b> ${E(v.op||'-')} • <b>Statut :</b> ${E(vStLbl(v.st))}</div>`
+    +qcpTbl
     +`<table><thead><tr><th>Caractéristique</th><th>Résultat / Mesure</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${E(r[0])}</b></td><td>${E(r[1])}</td></tr>`).join('')}</tbody></table>`
     +(cr.nt?`<div class='box'><b>Remarque :</b> ${E(cr.nt)}</div>`:'')
     +`<div class='sig'><div>Opérateur<br><br>${E(v.op||'')}</div><div>Visa Responsable Qualité<br><br>${E(v.cq||cr.by||'')}</div><div>Visa Magasinier<br><br>${E(v.mag||'')}</div></div>`;
@@ -1688,7 +1815,7 @@ function accCQ(preview){
   +`<div class='g4'>
     <div class='qa' onclick="go('val')"><div class='ib sm rd'>${ic('shield',15)}</div>File CQ</div>
     <div class='qa' onclick="go('stk','tnc','ALL')"><div class='ib sm rd'>${ic('layers',15)}</div>Tôles NC</div>
-    <div class='qa' onclick="go('pds')"><div class='ib sm bl'>${ic('scale',15)}</div>Poids</div>
+    <div class='qa' onclick="openCqPlanM('QCP')"><div class='ib sm vi'>${ic('shield',15)}</div>QCP / END</div>
     <div class='qa' onclick="S.tab='rap';S.ps='mac';RND()"><div class='ib sm sv'>${ic('clip',15)}</div>Rapports</div>
   </div>`
   +`<div class='c rd'><div class='fl'><div class='fr'><div class='ib sm rd'>${ic('alert',15)}</div><b style='font-size:11px;color:var(--rd)'>Anomalie dimensionnelle MP</b></div><span class='bg b-rd'>CODE 19</span></div><div class='ks' style='margin-top:4px'>Bobine <b>02007S014943</b> (304 1.5×1000) : Ø extérieur déclaré <b>166 mm</b> &lt; Ø intérieur 508 mm (à vérifier).</div></div>`
@@ -1905,7 +2032,7 @@ function RND(fid){
   }
   else if(S.tab=='val'){
     const canCQ=can('cq'),canVal=can('pf_val');
-    m.innerHTML=`<div class='c bl ks'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('shield',14)}</div><div><b>Circuit de validation :</b> MP & PF certifiés selon <b>ENG 58–61</b> avant entrée/sortie stock.</div></div><button class='hb' onclick="openCqPlanM('TUB')">${ic('shield',12)} Plans CQ</button></div></div>`
+    m.innerHTML=`<div class='c bl ks'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('shield',14)}</div><div><b>Circuit de validation :</b> MP & PF certifiés selon <b>ENG 58–61</b> avant entrée/sortie stock.</div></div><div class='fr'><button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',12)} QCP</button><button class='hb' onclick="openCqPlanM('TESTS')">END/ED</button></div></div></div>`
     +S.val.map(v=>{
       let a='';
       if(v.ty=='MP_OF'&&v.st!='VALIDE'&&v.st!='REJETE'){
@@ -1917,7 +2044,7 @@ function RND(fid){
         :(v.st=='OK_CQ'||v.st=='ATT_MAG')&&canVal?`<div class='g2' style='margin-top:7px'><button class='btn gn sm' onclick="mg('${v.id}',1)">${ic('ok',13)} Valider & Sheets</button><button class='btn rd sm' onclick="mg('${v.id}',0)">${ic('x',13)} Refuser</button></div>`
         :v.st!='VALIDE'&&v.st!='REJETE'?`<div class='ks' style='margin-top:5px'>${ic('lock',12)} Attente : <b>${v.st=='ATT_CQ'?'Contrôleur Qualité / Admin':'Magasinier / Admin'}</b></div>`:'';
       }
-      return`<div class='c ${v.st=='REJETE'?'rd':v.st=='OK_CQ'?'bl':''}'><div class='fl'><div class='fr'><div class='ib sm ${v.st=='VALIDE'?'gn':v.st=='REJETE'?'rd':'bl'}'>${ic(v.ty=='PF'?'tube':'coil',14)}</div><b style='font-size:11px'>${v.id} • ${v.ty} (${v.m})</b></div><span class='bg ${vStCls(v.st)}'>${vStLbl(v.st)}</span></div><div style='font-size:11.3px;font-weight:700;margin-top:5px'>${E(v.des)}</div><div class='ks'>${v.dt} • ${E(v.op)} • ${v.ty=='PF'?`Qté <b>${v.q}</b> | NC ${v.nc} | Déch ${v.dec}`:`<b>${v.kg} kg</b>`}</div>${v.cq?`<div class='ks'>CQ: <b>${E(v.cq)}</b> ${v.mag?`• Mag: <b>${E(v.mag)}</b>`:''}</div>`:''}<div class='fr' style='margin-top:5px'><button class='hb' onclick="openCqRepM('${v.id}')">${ic('shield',11)} Rapport CQ</button><button class='hb' onclick="printCqRepDirect('${v.id}')">${ic('print',11)} Impr. CQ</button></div>${a}</div>`;
+      return`<div class='c ${v.st=='REJETE'?'rd':v.st=='OK_CQ'?'bl':''}'><div class='fl'><div class='fr'><div class='ib sm ${v.st=='VALIDE'?'gn':v.st=='REJETE'?'rd':'bl'}'>${ic(v.ty=='PF'?'tube':'coil',14)}</div><b style='font-size:11px'>${v.id} • ${v.ty} (${v.m})</b></div><span class='bg ${vStCls(v.st)}'>${vStLbl(v.st)}</span></div><div style='font-size:11.3px;font-weight:700;margin-top:5px'>${E(v.des)}</div><div class='ks'>${v.dt} • ${E(v.op)} • ${v.ty=='PF'?`Qté <b>${v.q}</b> | NC ${v.nc} | Déch ${v.dec}`:`<b>${v.kg} kg</b>`}</div>${v.cq?`<div class='ks'>CQ: <b>${E(v.cq)}</b> ${v.mag?`• Mag: <b>${E(v.mag)}</b>`:''}</div>`:''}${(()=>{const qs=qcpStatusOfVal(v);return`<div class='fr' style='margin-top:5px;flex-wrap:wrap'><span class='bg ${qs.allOk?'b-gn':'b-rd'}'>QCP ${qs.reqOk}/${qs.reqTotal}</span><button class='hb' onclick="openCqRepM('${v.id}')">${ic('shield',11)} Contrôle QCP / Rapport</button><button class='hb' onclick="printCqRepDirect('${v.id}')">${ic('print',11)} Impr. CQ</button></div>`})()}${a}</div>`;
     }).join('');
   }
   else if(S.tab=='pds'){
@@ -1962,7 +2089,7 @@ function RND(fid){
     const stCls={ATT_MP:'b-sv',EN_COURS:'b-bl',ATT_CQ:'b-rd',OK_CQ:'b-gn',TERMINE:'b-gn',REJETE:'b-rd'};
     const f=window._ofF||'ALL';
     const L=S.of.filter(o=>f=='ALL'||o.st==f);
-    m.innerHTML=`<div class='c bl'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('clip',15)}</div><div><b style='font-size:12px'>Ordres de Fabrication (OF)</b><div class='ks'>Chef Prod. → MP (Mag + CQ) → Production → CQ PF → Stock</div></div></div><div class='fr'><button class='hb' onclick="openCqPlanM('TUB')">${ic('shield',12)} Plan CQ</button>${canOF?`<button class='btn bl sm' onclick='newOfM()'>${ic('plus',13)} Nouvel OF</button>`:''}${canDecl?`<button class='btn gn sm' onclick='freeDeclM()'>${ic('plus',12)} Rédiger Rapport</button>`:''}</div></div></div>`
+    m.innerHTML=`<div class='c bl'><div class='fl'><div class='fr'><div class='ib sm bl'>${ic('clip',15)}</div><div><b style='font-size:12px'>Ordres de Fabrication (OF)</b><div class='ks'>Chef Prod. → MP (Mag + CQ) → Production → CQ PF → Stock</div></div></div><div class='fr'><button class='hb' onclick="openCqPlanM('QCP')">${ic('shield',12)} QCP / END</button>${canOF?`<button class='btn bl sm' onclick='newOfM()'>${ic('plus',13)} Nouvel OF</button>`:''}${canDecl?`<button class='btn gn sm' onclick='freeDeclM()'>${ic('plus',12)} Rédiger Rapport</button>`:''}</div></div></div>`
       +`<div class='sub-panel'><div class='cr wrap'>${[['ALL',`Tous (${S.of.length})`],['ATT_MP',`Att. MP (${S.of.filter(x=>x.st=='ATT_MP').length})`],['EN_COURS',`En cours (${S.of.filter(x=>x.st=='EN_COURS').length})`],['ATT_CQ',`Att. CQ (${S.of.filter(x=>x.st=='ATT_CQ').length})`],['TERMINE',`Stock (${S.of.filter(x=>x.st=='TERMINE').length})`]].map(([k,l])=>`<button class='ch ${f==k?'on':''}' onclick="window._ofF='${k}';RND()">${l}</button>`).join('')}</div></div>`
       +(!L.length?`<div class='c ks'>Aucun Ordre de Fabrication pour ce filtre.${canOF?' Appuyez sur <b>+ Nouvel OF</b> pour envoyer un ordre aux opérateurs.':''}</div>`:'')
       +L.map(o=>{
