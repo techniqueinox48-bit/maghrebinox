@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -215,16 +216,19 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 WebView printView = new WebView(MainActivity.this);
                 printView.getSettings().setJavaScriptEnabled(false);
+                printView.getSettings().setAllowFileAccess(true);
                 printView.setWebViewClient(new WebViewClient() {
                     @Override
                     public void onPageFinished(WebView view, String url) {
                         PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
                         if (pm != null) {
-                            PrintDocumentAdapter adapter = view.createPrintDocumentAdapter(
-                                    (jobName != null && !jobName.isEmpty()) ? jobName : "MaghrebInox-QR"
-                            );
-                            pm.print((jobName != null && !jobName.isEmpty()) ? jobName : "MaghrebInox-QR",
-                                    adapter, new PrintAttributes.Builder().build());
+                            String name = (jobName != null && !jobName.isEmpty()) ? jobName : "MaghrebInox-Document";
+                            PrintDocumentAdapter adapter = view.createPrintDocumentAdapter(name);
+                            PrintAttributes attrs = new PrintAttributes.Builder()
+                                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                                    .build();
+                            pm.print(name, adapter, attrs);
                         }
                     }
                 });
@@ -381,7 +385,7 @@ public class MainActivity extends Activity {
             pendingPdfView = null;
 
             Uri pdfUri = PdfFileProvider.getUriForFile(outFile);
-            launchPdfShareIntent(pdfUri, mode, target, subject, bodyText);
+            launchPdfShareIntent(pdfUri, safeName, mode, target, subject, bodyText);
         } catch (Exception e) {
             Toast.makeText(this, "Erreur génération PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
@@ -392,17 +396,24 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void launchPdfShareIntent(Uri pdfUri, String mode, String target, String subject, String bodyText) {
+    private void launchPdfShareIntent(Uri pdfUri, String safeName, String mode, String target, String subject, String bodyText) {
+        String label = (safeName != null && !safeName.isEmpty()) ? safeName : "Document_MaghrebInox.pdf";
         Intent base = new Intent(Intent.ACTION_SEND);
         base.setType("application/pdf");
         base.putExtra(Intent.EXTRA_STREAM, pdfUri);
-        base.setClipData(ClipData.newRawUri("Facture Proforma PDF", pdfUri));
+        base.setClipData(ClipData.newRawUri(label, pdfUri));
         base.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if (subject != null && !subject.isEmpty()) base.putExtra(Intent.EXTRA_SUBJECT, subject);
         if (bodyText != null && !bodyText.isEmpty()) base.putExtra(Intent.EXTRA_TEXT, bodyText);
 
         PackageManager pm = getPackageManager();
         if ("whatsapp".equals(mode)) {
+            if (bodyText != null && !bodyText.trim().isEmpty()) {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Message Maghreb Inox", bodyText));
+                } catch (Exception ignored) {}
+            }
             String waPkg = null;
             if (pm.getLaunchIntentForPackage("com.whatsapp") != null) waPkg = "com.whatsapp";
             else if (pm.getLaunchIntentForPackage("com.whatsapp.w4b") != null) waPkg = "com.whatsapp.w4b";
@@ -414,6 +425,7 @@ public class MainActivity extends Activity {
                     if (!digits.isEmpty()) base.putExtra("jid", digits + "@s.whatsapp.net");
                 }
                 try {
+                    Toast.makeText(this, "PDF prêt sur WhatsApp • Message client joint", Toast.LENGTH_SHORT).show();
                     startActivity(base);
                     return;
                 } catch (Exception ignored) {
@@ -421,7 +433,7 @@ public class MainActivity extends Activity {
                     base.removeExtra("jid");
                 }
             }
-            startActivity(Intent.createChooser(base, "Partager Facture PDF sur WhatsApp"));
+            startActivity(Intent.createChooser(base, "Partager " + label + " sur WhatsApp"));
             return;
         }
 
@@ -448,16 +460,16 @@ public class MainActivity extends Activity {
                     return;
                 } catch (Exception ignored) {}
             } else if (targeted.size() > 1) {
-                Intent chooser = Intent.createChooser(targeted.remove(0), "Envoyer Facture PDF par Email");
+                Intent chooser = Intent.createChooser(targeted.remove(0), "Envoyer " + label + " par Email");
                 chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, targeted.toArray(new Intent[0]));
                 startActivity(chooser);
                 return;
             }
-            startActivity(Intent.createChooser(base, "Envoyer Facture PDF par Email"));
+            startActivity(Intent.createChooser(base, "Envoyer " + label + " par Email"));
             return;
         }
 
-        startActivity(Intent.createChooser(base, "Partager Facture Proforma (PDF)"));
+        startActivity(Intent.createChooser(base, "Partager " + label));
     }
 
     @Override
