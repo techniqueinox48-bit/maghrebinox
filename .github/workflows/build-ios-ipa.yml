@@ -56,6 +56,11 @@ jobs:
         run: |
           APP_PATH="ios/build/Build/Products/Release-iphoneos/MaghrebInox.app"
           test -d "$APP_PATH"
+          if [ ! -f "$APP_PATH/WebAssets/index.html" ]; then
+            mkdir -p "$APP_PATH/WebAssets"
+            cp -R ios/MaghrebInox/WebAssets/. "$APP_PATH/WebAssets/"
+          fi
+          test -f "$APP_PATH/WebAssets/index.html"
           rm -rf ipa_stage MaghrebInox.ipa
           mkdir -p ipa_stage/Payload
           cp -R "$APP_PATH" ipa_stage/Payload/MaghrebInox.app

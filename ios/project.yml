@@ -22,9 +22,9 @@ targets:
       - path: MaghrebInox
         excludes:
           - WebAssets
-    resources:
       - path: MaghrebInox/WebAssets
         type: folder
+        buildPhase: resources
     info:
       path: MaghrebInox/Info.plist
     settings:
