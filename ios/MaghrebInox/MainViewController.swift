@@ -25,8 +25,11 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
     private var webView: WKWebView!
     private var hiddenRenderWebView: WKWebView?
     private var pendingRenderJob: ((Data?) -> Void)?
+    private var isLightTheme = false
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        isLightTheme ? .darkContent : .lightContent
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -100,6 +103,10 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
         webView.backgroundColor = view.backgroundColor
         webView.scrollView.backgroundColor = view.backgroundColor
         webView.scrollView.bounces = false
+        webView.scrollView.isScrollEnabled = false
+        webView.scrollView.minimumZoomScale = 1.0
+        webView.scrollView.maximumZoomScale = 1.0
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
 
         view.addSubview(webView)
@@ -142,6 +149,16 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "iosBridge", let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
         switch action {
+        case "setTheme":
+            let light = (body["theme"] as? String) == "light"
+            isLightTheme = light
+            let bg = light
+                ? UIColor(red: 244.0 / 255.0, green: 246.0 / 255.0, blue: 249.0 / 255.0, alpha: 1.0)
+                : UIColor(red: 8.0 / 255.0, green: 13.0 / 255.0, blue: 24.0 / 255.0, alpha: 1.0)
+            view.backgroundColor = bg
+            webView?.backgroundColor = bg
+            webView?.scrollView.backgroundColor = bg
+            setNeedsStatusBarAppearanceUpdate()
         case "printHtml":
             let html = body["html"] as? String ?? ""
             let job = body["jobName"] as? String ?? "MaghrebInox"
