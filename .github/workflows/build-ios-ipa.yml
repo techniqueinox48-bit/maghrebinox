@@ -1,0 +1,78 @@
+name: Build iOS IPA (Maghreb Inox)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'ios/**'
+      - 'index.html'
+      - '.github/workflows/build-ios-ipa.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Sync latest web assets into iOS bundle
+        run: |
+          mkdir -p ios/MaghrebInox/WebAssets
+          cp index.html manifest.json icon-192.png icon-512.png ios/MaghrebInox/WebAssets/
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build ARM64 iOS Release (.app)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project MaghrebInox.xcodeproj \
+            -scheme MaghrebInox \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package MaghrebInox.ipa
+        run: |
+          APP_PATH="ios/build/Build/Products/Release-iphoneos/MaghrebInox.app"
+          test -d "$APP_PATH"
+          rm -rf ipa_stage MaghrebInox.ipa
+          mkdir -p ipa_stage/Payload
+          cp -R "$APP_PATH" ipa_stage/Payload/MaghrebInox.app
+          (cd ipa_stage && zip -r -9 ../MaghrebInox.ipa Payload)
+          ls -lh MaghrebInox.ipa
+          file "$APP_PATH/MaghrebInox"
+
+      - name: Upload MaghrebInox.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaghrebInox-iOS-IPA
+          path: MaghrebInox.ipa
+          retention-days: 90
+
+      - name: Publish MaghrebInox.ipa to GitHub Release (ios-latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view ios-latest >/dev/null 2>&1; then
+            gh release upload ios-latest MaghrebInox.ipa --clobber
+          else
+            gh release create ios-latest MaghrebInox.ipa \
+              --title "Maghreb Inox iOS (IPA)" \
+              --notes "Version iOS native (ARM64 .ipa) compilée par Xcode sur macOS. Installez via AltStore / SideStore / Sideloadly / ESign / TrollStore, ou signez avec un compte Apple Developer."
+          fi

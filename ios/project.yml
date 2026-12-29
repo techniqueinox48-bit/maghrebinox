@@ -1,0 +1,36 @@
+name: MaghrebInox
+options:
+  bundleIdPrefix: com.maghrebinox
+  deploymentTarget:
+    iOS: "15.0"
+  xcodeVersion: "16.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0.34"
+    CURRENT_PROJECT_VERSION: "35"
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SUPPORTS_MACCATALYST: NO
+    ENABLE_BITCODE: NO
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+targets:
+  MaghrebInox:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: MaghrebInox
+        excludes:
+          - WebAssets
+    resources:
+      - path: MaghrebInox/WebAssets
+        type: folder
+    info:
+      path: MaghrebInox/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maghrebinox.app
+        PRODUCT_NAME: MaghrebInox
+        INFOPLIST_FILE: MaghrebInox/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Manual

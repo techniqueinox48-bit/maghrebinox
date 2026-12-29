@@ -1,10 +1,11 @@
-const CACHE = 'maghreb-inox-v33';
+const CACHE = 'maghreb-inox-v34';
 const CORE = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
