@@ -1,0 +1,12 @@
+{
+  "version": "1.0.39",
+  "build": 39,
+  "iosBuild": 40,
+  "date": "2026-12-30",
+  "notes": "Mise à jour directe intégrée dans l'application (détection automatique, notification de nouvelle version, téléchargement et installation directe APK / IPA / Web).",
+  "notesAr": "إضافة خاصية التحديث المباشر داخل التطبيق مع إشعار تلقائي بالنسخة الجديدة وإمكانية التحميل والتثبيت المباشر.",
+  "apkUrl": "https://techniqueinox48-bit.github.io/maghrebinox/maghrebinox.apk",
+  "ipaUrl": "https://techniqueinox48-bit.github.io/maghrebinox/MaghrebInox.ipa",
+  "webUrl": "https://techniqueinox48-bit.github.io/maghrebinox/",
+  "mandatory": false
+}

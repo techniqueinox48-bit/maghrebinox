@@ -1,4 +1,4 @@
-const CACHE = 'maghreb-inox-v38';
+const CACHE = 'maghreb-inox-v39';
 const CORE = [
   './',
   './index.html',
@@ -29,12 +29,24 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Never serve stale version.json or binary installers from SW cache
+  if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('.apk') || url.pathname.endsWith('.ipa')) {
+    event.respondWith(fetch(new Request(req, { cache: 'no-store' })));
+    return;
+  }
 
   if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) {
     event.respondWith(

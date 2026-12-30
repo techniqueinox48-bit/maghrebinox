@@ -80,6 +80,7 @@ public class PdfFileProvider extends ContentProvider {
         if (name == null) return "application/octet-stream";
         String low = name.toLowerCase();
         if (low.endsWith(".pdf")) return "application/pdf";
+        if (low.endsWith(".apk")) return "application/vnd.android.package-archive";
         if (low.endsWith(".xls")) return "application/vnd.ms-excel";
         if (low.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
         if (low.endsWith(".csv")) return "text/csv";

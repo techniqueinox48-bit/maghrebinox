@@ -8,16 +8,19 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
+import android.provider.Settings;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsPromptResult;
@@ -36,6 +39,9 @@ import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -359,6 +365,97 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getAppVersion() {
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                String vn = pi.versionName != null ? pi.versionName : "1.0.39";
+                long vc = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+                return "{\"version\":\"" + vn.replace("\"", "") + "\",\"build\":" + vc + ",\"platform\":\"android\"}";
+            } catch (Exception e) {
+                return "{\"version\":\"1.0.39\",\"build\":39,\"platform\":\"android\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public void downloadAndInstallApk(final String apkUrl, final String version) {
+            if (apkUrl == null || !apkUrl.startsWith("https://")) {
+                notifyUpdateProgress(0, "error", "URL APK invalide");
+                return;
+            }
+            new Thread(() -> {
+                HttpURLConnection conn = null;
+                try {
+                    notifyUpdateProgress(2, "downloading", "Connexion au serveur de mise à jour...");
+                    File dir = new File(getCacheDir(), "pdfs");
+                    if (!dir.exists()) dir.mkdirs();
+                    String safeVer = (version != null ? version : "latest").replaceAll("[^a-zA-Z0-9._-]", "_");
+                    File outFile = new File(dir, "maghrebinox-update-" + safeVer + ".apk");
+                    File tmpFile = new File(dir, "maghrebinox-update-" + safeVer + ".apk.part");
+
+                    String curUrl = apkUrl;
+                    for (int hop = 0; hop < 5; hop++) {
+                        URL u = new URL(curUrl);
+                        conn = (HttpURLConnection) u.openConnection();
+                        conn.setInstanceFollowRedirects(true);
+                        conn.setConnectTimeout(15000);
+                        conn.setReadTimeout(30000);
+                        conn.setRequestProperty("Cache-Control", "no-cache");
+                        int code = conn.getResponseCode();
+                        if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                            String loc = conn.getHeaderField("Location");
+                            conn.disconnect();
+                            if (loc == null || loc.isEmpty()) break;
+                            curUrl = loc;
+                            continue;
+                        }
+                        if (code < 200 || code >= 300) {
+                            notifyUpdateProgress(0, "error", "Erreur téléchargement HTTP " + code);
+                            return;
+                        }
+                        break;
+                    }
+                    if (conn == null) {
+                        notifyUpdateProgress(0, "error", "Connexion impossible");
+                        return;
+                    }
+                    int total = conn.getContentLength();
+                    try (InputStream in = conn.getInputStream();
+                         FileOutputStream fos = new FileOutputStream(tmpFile)) {
+                        byte[] buf = new byte[16384];
+                        long read = 0;
+                        int lastPct = 2;
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            fos.write(buf, 0, n);
+                            read += n;
+                            int pct = total > 0 ? Math.min(98, (int) ((read * 98L) / total)) : Math.min(95, lastPct + 2);
+                            if (pct - lastPct >= 4) {
+                                lastPct = pct;
+                                notifyUpdateProgress(pct, "downloading", "Téléchargement... " + pct + "% (" + (read / 1024) + " Ko)");
+                            }
+                        }
+                    }
+                    if (!tmpFile.exists() || tmpFile.length() < 50000L) {
+                        if (tmpFile.exists()) tmpFile.delete();
+                        notifyUpdateProgress(0, "error", "Fichier APK incomplet");
+                        return;
+                    }
+                    if (outFile.exists()) outFile.delete();
+                    if (!tmpFile.renameTo(outFile)) {
+                        notifyUpdateProgress(0, "error", "Erreur écriture fichier APK");
+                        return;
+                    }
+                    notifyUpdateProgress(100, "ready", "Téléchargement terminé — ouverture de l'installateur...");
+                    runOnUiThread(() -> launchApkInstaller(outFile));
+                } catch (Exception e) {
+                    notifyUpdateProgress(0, "error", "Erreur: " + (e.getMessage() != null ? e.getMessage() : "Réseau indisponible"));
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
         @SuppressLint("SetJavaScriptEnabled")
         public void renderPdfBase64(final String htmlContent, final String fileName) {
             runOnUiThread(() -> {
@@ -645,9 +742,59 @@ public class MainActivity extends Activity {
         startActivity(chooser);
     }
 
+    private File pendingInstallApk;
+
+    private void notifyUpdateProgress(final int pct, final String status, final String msg) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String safeSt = (status != null ? status : "").replace("\\", "\\\\").replace("'", "\\'");
+            String safeMsg = (msg != null ? msg : "").replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+            webView.evaluateJavascript(
+                    "(function(){if(window.miUpdateProgress)window.miUpdateProgress(" + pct + ",'" + safeSt + "','" + safeMsg + "');})()",
+                    null
+            );
+        });
+    }
+
+    private void launchApkInstaller(File apkFile) {
+        try {
+            if (apkFile == null || !apkFile.exists()) {
+                notifyUpdateProgress(0, "error", "Fichier APK introuvable");
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                pendingInstallApk = apkFile;
+                notifyUpdateProgress(100, "need_perm", "Autorisez l'installation depuis Maghreb Inox puis revenez ici.");
+                Toast.makeText(this, "Activez « Autoriser depuis cette source » pour installer la mise à jour", Toast.LENGTH_LONG).show();
+                Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                startActivity(perm);
+                return;
+            }
+            pendingInstallApk = null;
+            Uri apkUri = PdfFileProvider.getUriForFile(apkFile);
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            List<ResolveInfo> installers = getPackageManager().queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY);
+            for (ResolveInfo ri : installers) {
+                grantUriPermission(ri.activityInfo.packageName, apkUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+            startActivity(intent);
+            notifyUpdateProgress(100, "installing", "Installateur Android lancé — confirmez « Mettre à jour ».");
+        } catch (Exception e) {
+            notifyUpdateProgress(0, "error", "Impossible d'ouvrir l'installateur: " + (e.getMessage() != null ? e.getMessage() : ""));
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        if (pendingInstallApk != null && pendingInstallApk.exists()
+                && (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) {
+            File f = pendingInstallApk;
+            pendingInstallApk = null;
+            launchApkInstaller(f);
+        }
         if (webView != null) {
             webView.onResume();
             webView.evaluateJavascript("(function(){if(window.miAppResume)window.miAppResume();})()", null);

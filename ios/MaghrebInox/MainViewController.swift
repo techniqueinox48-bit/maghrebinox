@@ -59,6 +59,8 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
 
     private func buildIosBridgeScript() -> String {
         let waStatus = detectWhatsAppStatus()
+        let appVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.39"
+        let buildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "40") ?? 40
         return """
         (function(){
           if(window.AndroidBridge) return;
@@ -67,6 +69,7 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
           };
           window.isIOSApp = true;
           window.AndroidBridge = {
+            getAppVersion: function(){ return JSON.stringify({version:'\(appVer)',build:\(buildNum),platform:'ios'}); },
             printHtml: function(html, jobName){ post('printHtml', {html: String(html||''), jobName: String(jobName||'MaghrebInox')}); },
             sharePdf: function(html, fileName, mode, target, subject, bodyText){ post('sharePdf', {html: String(html||''), fileName: String(fileName||'Document.pdf'), mode: String(mode||'share'), target: String(target||''), subject: String(subject||''), bodyText: String(bodyText||'')}); },
             renderPdfBase64: function(html, fileName){ post('renderPdfBase64', {html: String(html||''), fileName: String(fileName||'Document.pdf')}); },
