@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import AVFoundation
+import UserNotifications
 
 private final class A4PdfRenderer: UIPrintPageRenderer {
     let pageSize = CGSize(width: 595.2, height: 841.8) // ISO A4 @ 72 DPI
@@ -70,6 +71,9 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
           window.isIOSApp = true;
           window.AndroidBridge = {
             getAppVersion: function(){ return JSON.stringify({version:'\(appVer)',build:\(buildNum),platform:'ios'}); },
+            getNotificationPermissionStatus: function(){ return window._iosNotifPerm || 'default'; },
+            requestNotificationPermission: function(){ post('requestNotificationPermission', {}); },
+            showSystemNotification: function(title, body, tag){ post('showSystemNotification', {title: String(title||'Maghreb Inox'), body: String(body||''), tag: String(tag||'')}); },
             printHtml: function(html, jobName){ post('printHtml', {html: String(html||''), jobName: String(jobName||'MaghrebInox')}); },
             sharePdf: function(html, fileName, mode, target, subject, bodyText){ post('sharePdf', {html: String(html||''), fileName: String(fileName||'Document.pdf'), mode: String(mode||'share'), target: String(target||''), subject: String(subject||''), bodyText: String(bodyText||'')}); },
             renderPdfBase64: function(html, fileName){ post('renderPdfBase64', {html: String(html||''), fileName: String(fileName||'Document.pdf')}); },
@@ -197,6 +201,22 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
             }
         case "requestCameraPermission":
             AVCaptureDevice.requestAccess(for: .video) { _ in }
+        case "requestNotificationPermission":
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, _ in
+                let st = granted ? "granted" : "denied"
+                DispatchQueue.main.async {
+                    self?.webView?.evaluateJavaScript("window._iosNotifPerm='\(st)';if(window.miNotifPermResult)window.miNotifPermResult('\(st)');", completionHandler: nil)
+                }
+            }
+        case "showSystemNotification":
+            let content = UNMutableNotificationContent()
+            content.title = (body["title"] as? String) ?? "Maghreb Inox"
+            content.body = (body["body"] as? String) ?? ""
+            content.sound = .default
+            let reqId = (body["tag"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? UUID().uuidString
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.2, repeats: false)
+            let req = UNNotificationRequest(identifier: reqId, content: content, trigger: trigger)
+            UNUserNotificationCenter.current().add(req, withCompletionHandler: nil)
         default:
             break
         }

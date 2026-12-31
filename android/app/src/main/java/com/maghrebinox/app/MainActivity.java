@@ -4,6 +4,10 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -50,11 +54,27 @@ import java.util.Set;
 public class MainActivity extends Activity {
     private static final int REQ_CAMERA = 101;
     private static final int REQ_FILE = 102;
+    private static final int REQ_NOTIF = 103;
+    private static final String NOTIF_CH = "maghrebinox_alerts";
     private WebView webView;
     private WebView pendingPdfView;
     private PermissionRequest pendingWebPerm;
     private ValueCallback<Uri[]> fileCallback;
     private long lastBackPress = 0L;
+
+    private void ensureNotifChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    NotificationChannel ch = new NotificationChannel(NOTIF_CH, "Alertes Maghreb Inox", NotificationManager.IMPORTANCE_HIGH);
+                    ch.setDescription("Notifications des messages, ordres de fabrication, stock et mises à jour");
+                    ch.enableVibration(true);
+                    nm.createNotificationChannel(ch);
+                }
+            } catch (Exception ignored) {}
+        }
+    }
 
     private void cleanupOldExports() {
         try {
@@ -74,6 +94,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         WebView.enableSlowWholeDocumentDraw();
+        ensureNotifChannel();
         cleanupOldExports();
 
         webView = new WebView(this);
@@ -207,6 +228,12 @@ public class MainActivity extends Activity {
                 pendingWebPerm.deny();
             }
             pendingWebPerm = null;
+        } else if (requestCode == REQ_NOTIF) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            final String st = granted ? "granted" : "denied";
+            if (webView != null) {
+                webView.evaluateJavascript("(function(){if(window.miNotifPermResult)window.miNotifPermResult('" + st + "');})()", null);
+            }
         }
     }
 
@@ -221,6 +248,80 @@ public class MainActivity extends Activity {
     }
 
     class AndroidBridge {
+        @JavascriptInterface
+        public String getNotificationPermissionStatus() {
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (Build.VERSION.SDK_INT >= 24 && nm != null && !nm.areNotificationsEnabled()) {
+                    return "denied";
+                }
+                if (Build.VERSION.SDK_INT >= 33) {
+                    return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ? "granted" : "default";
+                }
+                return "granted";
+            } catch (Exception e) {
+                return "default";
+            }
+        }
+
+        @JavascriptInterface
+        public void requestNotificationPermission() {
+            runOnUiThread(() -> {
+                try {
+                    ensureNotifChannel();
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                            if (webView != null) webView.evaluateJavascript("(function(){if(window.miNotifPermResult)window.miNotifPermResult('granted');})()", null);
+                        } else {
+                            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+                        }
+                        return;
+                    }
+                    NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (Build.VERSION.SDK_INT >= 24 && nm != null && !nm.areNotificationsEnabled()) {
+                        Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                        startActivity(i);
+                        return;
+                    }
+                    if (webView != null) webView.evaluateJavascript("(function(){if(window.miNotifPermResult)window.miNotifPermResult('granted');})()", null);
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void showSystemNotification(final String title, final String body, final String tag) {
+            runOnUiThread(() -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        return;
+                    }
+                    ensureNotifChannel();
+                    NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (nm == null) return;
+                    Intent launch = new Intent(MainActivity.this, MainActivity.class);
+                    launch.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+                    PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, launch, flags);
+                    Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                            ? new Notification.Builder(MainActivity.this, NOTIF_CH)
+                            : new Notification.Builder(MainActivity.this);
+                    b.setSmallIcon(R.mipmap.ic_launcher)
+                            .setContentTitle(title != null && !title.isEmpty() ? title : "Maghreb Inox")
+                            .setContentText(body != null ? body : "")
+                            .setStyle(new Notification.BigTextStyle().bigText(body != null ? body : ""))
+                            .setAutoCancel(true)
+                            .setContentIntent(pi);
+                    if (Build.VERSION.SDK_INT < 26) {
+                        b.setDefaults(Notification.DEFAULT_ALL);
+                        b.setPriority(Notification.PRIORITY_HIGH);
+                    }
+                    int nid = tag != null && !tag.isEmpty() ? tag.hashCode() : (int) (System.currentTimeMillis() & 0x7fffffff);
+                    nm.notify(nid, b.build());
+                } catch (Exception ignored) {}
+            });
+        }
+
         @JavascriptInterface
         public void printHtml(final String htmlContent, final String jobName) {
             runOnUiThread(() -> {
