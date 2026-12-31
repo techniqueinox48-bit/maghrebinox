@@ -1,4 +1,4 @@
-// Google Apps Script v2 — Maghreb Inox (Bidirectionnel 2-sens : App <-> Google Sheets + Liaison Directe Utilisateurs)
+// Google Apps Script v2.1 — Maghreb Inox (Bidirectionnel 2-sens : App <-> Google Sheets + Liaison Directe Utilisateurs)
 // Installation : Google Sheet -> Extensions -> Apps Script -> Coller ce code -> Enregistrer
 // Puis : Déployer -> Nouveau déploiement -> Application Web -> Exécuter en tant que : Moi / Qui a accès : Tout le monde
 // Copiez l'URL se terminant par /exec et collez-la dans l'application (bouton GS).
@@ -26,19 +26,20 @@ function doGet(e) {
     if (TOKEN && p.token !== TOKEN) return jsonOut({ ok: false, error: 'Token invalide' });
     if (p.action === 'ping') {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
-      const usrTab = getTab('UTILISATEURS');
+      const usrTab = findUsersTab();
       return jsonOut({
         ok: true,
-        status: 'Maghreb Inox Apps Script v2 actif',
+        status: 'Maghreb Inox Apps Script v2.1 actif',
         sheetName: ss.getName(),
         sheetId: ss.getId(),
         tabs: ss.getSheets().map(s => s.getName()),
-        userCount: usrTab ? Math.max(0, usrTab.getLastRow() - 1) : 0
+        userTab: usrTab ? usrTab.getName() : null,
+        userCount: usrTab ? readUsersTab().length : 0
       });
     }
     if (p.action === 'pull') return jsonOut({ ok: true, tabs: readAllTabs() });
     if (p.action === 'pullUsers') return jsonOut({ ok: true, usr: readUsersTab() });
-    return jsonOut({ ok: true, status: 'Maghreb Inox Apps Script v2 actif' });
+    return jsonOut({ ok: true, status: 'Maghreb Inox Apps Script v2.1 actif' });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   }
@@ -54,7 +55,7 @@ function doPost(e) {
     }
     if (body.action === 'syncUsers' && Array.isArray(body.users)) {
       const count = writeUsersTab(body.users);
-      return jsonOut({ ok: true, count, usr: readUsersTab() });
+      return jsonOut({ ok: true, count, tabName: 'UTILISATEURS', usr: readUsersTab() });
     }
     if (body.action === 'batch' && Array.isArray(body.ops)) {
       const results = body.ops.map(op => {
@@ -89,7 +90,20 @@ function getTab(name) {
   return null;
 }
 
+function findUsersTab() {
+  const names = ['UTILISATEURS', 'UTILISATEUR', 'EMPLOYEES', 'EMPLOYES', 'USERS', 'LISTE UTILISATEURS', 'EQUIPE'];
+  for (let i = 0; i < names.length; i++) {
+    const sh = getTab(names[i]);
+    if (sh) return sh;
+  }
+  return null;
+}
+
 function ensureTab(tabKey) {
+  if (tabKey === 'usr') {
+    const ex = findUsersTab();
+    if (ex) return ex;
+  }
   const def = TAB_DEFS[tabKey];
   const name = def ? def.name : tabKey;
   let sh = getTab(name);
@@ -106,13 +120,13 @@ function ensureTab(tabKey) {
 function initAllTabs(users) {
   const created = [];
   Object.keys(TAB_DEFS).forEach(k => {
-    const existed = !!getTab(TAB_DEFS[k].name);
+    const existed = k === 'usr' ? !!findUsersTab() : !!getTab(TAB_DEFS[k].name);
     ensureTab(k);
     if (!existed) created.push(TAB_DEFS[k].name);
   });
   if (Array.isArray(users) && users.length) {
     const sh = ensureTab('usr');
-    if (sh.getLastRow() <= 1) writeUsersTab(users);
+    if (sh.getLastRow() <= 1 || readUsersTab().length === 0) writeUsersTab(users);
   }
   return created;
 }
@@ -148,47 +162,86 @@ function writeUsersTab(users) {
   return rows.length - 1;
 }
 
+function findUserHeaderInfo(vals) {
+  const maxScan = Math.min(vals.length, 8);
+  const stockWords = ['bobine', 'epaisseur', 'nuance', 'poids net', 'longueur', 'largeur', 'diametre', 'designation', 'seuil min'];
+  for (let r = 0; r < maxScan; r++) {
+    const hdr = vals[r].map(h => normStr(h));
+    const joined = hdr.join('|');
+    if (stockWords.some(w => joined.indexOf(w) !== -1)) return null;
+    const idxPrenom = hdr.findIndex(h => h === 'prenom' || h.indexOf('prenom') === 0);
+    const idxNom = hdr.findIndex(h => h === 'nom');
+    const idxFull = hdr.findIndex(h => h === 'nom complet' || h === 'nom et prenom' || h === 'employe' || h === 'utilisateur');
+    const idxUname = hdr.findIndex(h => h === 'identifiant' || h === 'username' || h === 'login' || h === 'uname');
+    const idxRole = hdr.findIndex(h => h === 'role' || h === 'profil');
+    const idxFn = hdr.findIndex(h => h === 'fonction' || h === 'poste' || h === 'departement');
+    const idxPw = hdr.findIndex(h => h.indexOf('mot de passe') !== -1 || h === 'password' || h === 'mdp' || h.indexOf('hash') !== -1);
+    if (idxPrenom !== -1 && idxNom !== -1) {
+      return { rowIdx: r, mode: 'simple', idxPrenom, idxNom, idxFn, idxPw };
+    }
+    const score = (idxFull !== -1 ? 1 : 0) + (idxUname !== -1 ? 1 : 0) + (idxRole !== -1 ? 1 : 0) + (idxFn !== -1 ? 1 : 0) + (idxPw !== -1 ? 1 : 0);
+    if (score >= 2) {
+      return {
+        rowIdx: r,
+        mode: 'full',
+        idxId: hdr.findIndex(h => h === 'id' || h === 'code' || h === 'matricule'),
+        idxFull: idxFull !== -1 ? idxFull : idxNom,
+        idxUname,
+        idxRole,
+        idxFn,
+        idxDepts: hdr.findIndex(h => h.indexOf('direction') !== -1),
+        idxPerms: hdr.findIndex(h => h.indexOf('permission') !== -1 || h.indexOf('droit') !== -1),
+        idxAct: hdr.findIndex(h => h === 'actif' || h === 'statut' || h === 'active'),
+        idxPw,
+        idxAlias: hdr.findIndex(h => h.indexOf('alias') !== -1),
+        idxUpd: hdr.findIndex(h => h.indexOf('maj') !== -1 || h.indexOf('upd') !== -1)
+      };
+    }
+  }
+  return null;
+}
+
 function readUsersTab() {
-  const sh = getTab('UTILISATEURS');
+  const sh = findUsersTab();
   if (!sh) return [];
   const vals = sh.getDataRange().getValues();
-  if (vals.length < 2) return [];
-  const hdr = vals[0].map(h => normStr(h));
-  const isSimpleExcel = hdr[0] === 'prenom' && hdr[1] === 'nom';
+  const info = findUserHeaderInfo(vals);
+  if (!info) return [];
   const out = [];
-  for (let i = 1; i < vals.length; i++) {
+  for (let i = info.rowIdx + 1; i < vals.length; i++) {
     const x = vals[i];
-    if (!x.join('').trim()) continue;
-    if (isSimpleExcel) {
-      const prenom = String(x[0] || '').trim();
-      const nom = String(x[1] || '').trim();
-      const fn = String(x[2] || '').trim();
-      const pw = String(x[3] || '').trim();
+    if (!x || !x.join('').trim()) continue;
+    if (info.mode === 'simple') {
+      const prenom = String(x[info.idxPrenom] || '').trim();
+      const nom = String(x[info.idxNom] || '').trim();
+      const fn = info.idxFn !== -1 ? String(x[info.idxFn] || '').trim() : '';
+      const pw = info.idxPw !== -1 ? String(x[info.idxPw] || '').trim() : '';
       const full = (prenom && nom && prenom.toUpperCase() !== nom.toUpperCase()) ? (prenom + ' ' + nom) : (prenom || nom);
       if (!full) continue;
       const uname = full.toLowerCase().replace(/\s+/g, '.');
-      const uid = 'SH-' + uname.replace(/[^a-z0-9]/g, '').slice(0, 14) + '-' + i;
-      out.push({ _row: i + 1, p: uid, n: full, uname, r: '', l: fn, depts: null, perms: null, active: true, pwRawOrHash: pw, aliases: [full.toLowerCase()], _upd: '' });
+      const uid = 'SH-' + uname.replace(/[^a-z0-9]/g, '').slice(0, 14) + '-' + (out.length + 1);
+      out.push({ _row: i + 1, p: uid, n: full, uname, r: '', l: fn, depts: null, perms: null, active: true, pwRawOrHash: pw, aliases: [full.toLowerCase(), (nom && prenom ? (nom + ' ' + prenom).toLowerCase() : '')].filter(Boolean), _upd: '' });
     } else {
-      const p = String(x[0] || '').trim();
-      const n = String(x[1] || '').trim();
-      const uname = String(x[2] || p).trim();
+      const get = idx => idx !== -1 ? String(x[idx] || '').trim() : '';
+      const p = get(info.idxId);
+      const n = get(info.idxFull);
+      const uname = get(info.idxUname) || p;
       if (!p && !n && !uname) continue;
-      const r = String(x[3] || 'op').trim().toLowerCase();
-      const l = String(x[4] || '').trim();
-      const deptsStr = String(x[5] || '').trim();
-      const permsStr = String(x[6] || '').trim();
-      const actRaw = normStr(x[7] || 'oui');
+      const r = get(info.idxRole).toLowerCase();
+      const l = get(info.idxFn);
+      const deptsStr = get(info.idxDepts);
+      const permsStr = get(info.idxPerms);
+      const actRaw = normStr(get(info.idxAct) || 'oui');
       const active = !(actRaw === 'non' || actRaw === 'false' || actRaw === '0' || actRaw === 'inactif');
-      const pwRawOrHash = String(x[8] || '').trim();
-      const aliasStr = String(x[9] || '').trim();
-      const _upd = String(x[10] || '').trim();
+      const pwRawOrHash = get(info.idxPw);
+      const aliasStr = get(info.idxAlias);
+      const _upd = get(info.idxUpd);
       out.push({
         _row: i + 1,
-        p: p || ('USR-' + i),
+        p: p || ('USR-' + (out.length + 1)),
         n: n || uname,
         uname: uname || p,
-        r: r || 'op',
+        r,
         l,
         depts: deptsStr ? deptsStr.split(',').map(s => s.trim()).filter(Boolean) : null,
         perms: permsStr ? permsStr.split(',').map(s => s.trim()).filter(Boolean) : null,

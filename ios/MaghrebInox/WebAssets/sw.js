@@ -1,4 +1,4 @@
-const CACHE = 'maghreb-inox-v42';
+const CACHE = 'maghreb-inox-v43';
 const CORE = [
   './',
   './index.html',
