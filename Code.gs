@@ -1,4 +1,4 @@
-// Google Apps Script v3.0 — Maghreb Inox (Sheets 2-sens + Utilisateurs + Google Drive Directeur)
+// Google Apps Script v3.1 — Maghreb Inox (Sheets 2-sens + Poids/PU Produits Finis + Utilisateurs + Google Drive Directeur)
 // Installation : Google Sheet -> Extensions -> Apps Script -> Coller ce code -> Enregistrer
 // Puis : Déployer -> Nouveau déploiement -> Application Web -> Exécuter en tant que : Moi (Directeur) / Qui a accès : Tout le monde
 // Lors du premier déploiement, autorisez Google Sheets ET Google Drive sur le compte Google du Directeur.
@@ -43,8 +43,8 @@ function doGet(e) {
       const usrTab = findUsersTab();
       return jsonOut({
         ok: true,
-        version: '3.0',
-        status: 'Maghreb Inox Apps Script v3.0 actif (Sheets + Drive Directeur)',
+        version: '3.1',
+        status: 'Maghreb Inox Apps Script v3.1 actif (Sheets + Drive Directeur)',
         driveSupported: true,
         sheetName: ss.getName(),
         sheetId: ss.getId(),
@@ -58,7 +58,7 @@ function doGet(e) {
     if (p.action === 'drivePing') return jsonOut(drivePingDirector(p));
     if (p.action === 'driveList') return jsonOut(listDirectorDriveFiles(p));
     if (p.action === 'driveInit') return jsonOut(initDirectorDriveFolders(p));
-    return jsonOut({ ok: true, version: '3.0', driveSupported: true, status: 'Maghreb Inox Apps Script v3.0 actif' });
+    return jsonOut({ ok: true, version: '3.1', driveSupported: true, status: 'Maghreb Inox Apps Script v3.1 actif' });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   }
@@ -323,16 +323,39 @@ function handleOp(op) {
       sh.getRange(row, 4).setValue(op.setQty);
       if (op.obs !== undefined) sh.getRange(row, 5).setValue(op.obs);
     } else if (op.tab === 'tub') {
-      sh.getRange(row, 4).setValue(op.setQty);
-      const pu = Number(sh.getRange(row, 6).getValue()) || 0;
-      sh.getRange(row, 7).setValue(+(op.setQty * pu).toFixed(2));
+      if (op.setQty !== undefined) sh.getRange(row, 4).setValue(op.setQty);
+      let pu = Number(sh.getRange(row, 6).getValue()) || 0;
+      if (op.pu !== undefined && op.pu !== null && !isNaN(Number(op.pu))) {
+        pu = Number(op.pu);
+        sh.getRange(row, 6).setValue(pu);
+      }
+      const qtyVal = op.setQty !== undefined ? Number(op.setQty) : (Number(sh.getRange(row, 4).getValue()) || 0);
+      const pnVal = (op.pn !== undefined && op.pn !== null && !isNaN(Number(op.pn))) ? Number(op.pn) : +(qtyVal * pu).toFixed(2);
+      sh.getRange(row, 7).setValue(pnVal);
       if (op.obs !== undefined) sh.getRange(row, 8).setValue(op.obs);
     } else if (op.tab === 'tpol') {
-      sh.getRange(row, 11).setValue(op.setQty);
+      if (op.ent !== undefined && !isNaN(Number(op.ent))) sh.getRange(row, 9).setValue(Number(op.ent));
+      if (op.sor !== undefined && !isNaN(Number(op.sor))) sh.getRange(row, 10).setValue(Number(op.sor));
+      if (op.setQty !== undefined) sh.getRange(row, 11).setValue(op.setQty);
+      if (op.kgm !== undefined && !isNaN(Number(op.kgm))) sh.getRange(row, 12).setValue(Number(op.kgm));
+      let pu = Number(sh.getRange(row, 13).getValue()) || 0;
+      if (op.pu !== undefined && op.pu !== null && !isNaN(Number(op.pu))) {
+        pu = Number(op.pu);
+        sh.getRange(row, 13).setValue(pu);
+      }
+      const qtyVal = op.setQty !== undefined ? Number(op.setQty) : (Number(sh.getRange(row, 11).getValue()) || 0);
+      const pnVal = (op.pn !== undefined && op.pn !== null && !isNaN(Number(op.pn))) ? Number(op.pn) : +(qtyVal * pu).toFixed(2);
+      sh.getRange(row, 14).setValue(pnVal);
     } else if (op.tab === 'tol' || op.tab === 'tnc') {
-      sh.getRange(row, 5).setValue(op.setQty);
-      const pu = Number(sh.getRange(row, 6).getValue()) || 0;
-      sh.getRange(row, 7).setValue(+(op.setQty * pu).toFixed(2));
+      if (op.setQty !== undefined) sh.getRange(row, 5).setValue(op.setQty);
+      let pu = Number(sh.getRange(row, 6).getValue()) || 0;
+      if (op.pu !== undefined && op.pu !== null && !isNaN(Number(op.pu))) {
+        pu = Number(op.pu);
+        sh.getRange(row, 6).setValue(pu);
+      }
+      const qtyVal = op.setQty !== undefined ? Number(op.setQty) : (Number(sh.getRange(row, 5).getValue()) || 0);
+      const pnVal = (op.pn !== undefined && op.pn !== null && !isNaN(Number(op.pn))) ? Number(op.pn) : +(qtyVal * pu).toFixed(2);
+      sh.getRange(row, 7).setValue(pnVal);
       if (op.obs !== undefined) sh.getRange(row, 8).setValue(op.obs);
     } else if (op.tab === 'con') {
       sh.getRange(row, 5).setValue(op.setQty);
