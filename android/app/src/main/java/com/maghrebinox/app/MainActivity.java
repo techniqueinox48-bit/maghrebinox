@@ -639,6 +639,170 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public String getInstalledApps() {
+            try {
+                PackageManager pm = getPackageManager();
+                String[][] catalog = new String[][]{
+                        {"wa", "WhatsApp", "com.whatsapp", "msg"},
+                        {"w4b", "WhatsApp Business", "com.whatsapp.w4b", "msg"},
+                        {"tg", "Telegram", "org.telegram.messenger", "msg"},
+                        {"viber", "Viber", "com.viber.voip", "msg"},
+                        {"gmail", "Gmail", "com.google.android.gm", "mail"},
+                        {"outlook", "Microsoft Outlook", "com.microsoft.office.outlook", "mail"},
+                        {"gdrive", "Google Drive", "com.google.android.apps.docs", "cloud"},
+                        {"gsheets", "Google Sheets", "com.google.android.apps.docs.editors.sheets", "office"},
+                        {"gdocs", "Google Docs", "com.google.android.apps.docs.editors.docs", "office"},
+                        {"excel", "Microsoft Excel", "com.microsoft.office.excel", "office"},
+                        {"adobe", "Adobe Acrobat PDF", "com.adobe.reader", "office"},
+                        {"wps", "WPS Office", "cn.wps.moffice_eng", "office"},
+                        {"maps", "Google Maps", "com.google.android.apps.maps", "tools"},
+                        {"cal", "Google Agenda", "com.google.android.calendar", "tools"},
+                        {"chrome", "Google Chrome", "com.android.chrome", "tools"}
+                };
+                Set<String> seen = new HashSet<>();
+                StringBuilder sb = new StringBuilder("[");
+                boolean first = true;
+                for (String[] item : catalog) {
+                    String id = item[0], name = item[1], pkg = item[2], cat = item[3];
+                    boolean inst = pm.getLaunchIntentForPackage(pkg) != null;
+                    seen.add(pkg);
+                    if (!first) sb.append(",");
+                    first = false;
+                    sb.append("{\"id\":\"").append(jsonEsc(id))
+                            .append("\",\"name\":\"").append(jsonEsc(name))
+                            .append("\",\"pkg\":\"").append(jsonEsc(pkg))
+                            .append("\",\"cat\":\"").append(jsonEsc(cat))
+                            .append("\",\"installed\":").append(inst ? "true" : "false")
+                            .append(",\"pdf\":true}");
+                }
+                try {
+                    Intent pdfProbe = new Intent(Intent.ACTION_SEND);
+                    pdfProbe.setType("application/pdf");
+                    List<ResolveInfo> ris = pm.queryIntentActivities(pdfProbe, PackageManager.MATCH_DEFAULT_ONLY);
+                    String myPkg = getPackageName();
+                    int extra = 0;
+                    for (ResolveInfo ri : ris) {
+                        if (ri == null || ri.activityInfo == null) continue;
+                        String pkg = ri.activityInfo.packageName;
+                        if (pkg == null || pkg.equals(myPkg) || seen.contains(pkg)) continue;
+                        seen.add(pkg);
+                        CharSequence lbl = ri.loadLabel(pm);
+                        String nm = (lbl != null && lbl.length() > 0) ? lbl.toString() : pkg;
+                        if (!first) sb.append(",");
+                        first = false;
+                        sb.append("{\"id\":\"ext_").append(extra++)
+                                .append("\",\"name\":\"").append(jsonEsc(nm))
+                                .append("\",\"pkg\":\"").append(jsonEsc(pkg))
+                                .append("\",\"cat\":\"other\",\"installed\":true,\"pdf\":true}");
+                        if (extra >= 20) break;
+                    }
+                } catch (Exception ignored) {}
+                sb.append("]");
+                return sb.toString();
+            } catch (Exception e) {
+                return "[]";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean launchApp(final String pkg, final String fallbackUrl) {
+            try {
+                PackageManager pm = getPackageManager();
+                if (pkg != null && !pkg.trim().isEmpty()) {
+                    Intent launch = pm.getLaunchIntentForPackage(pkg.trim());
+                    if (launch != null) {
+                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        runOnUiThread(() -> {
+                            try { startActivity(launch); } catch (Exception ignored) {}
+                        });
+                        return true;
+                    }
+                }
+                if (fallbackUrl != null && !fallbackUrl.trim().isEmpty()) {
+                    runOnUiThread(() -> {
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl.trim()))); } catch (Exception ignored) {}
+                    });
+                    return true;
+                }
+            } catch (Exception ignored) {}
+            return false;
+        }
+
+        @JavascriptInterface
+        public void sharePdfToPackage(final String htmlContent, final String fileName, final String pkgName, final String subject, final String bodyText) {
+            String mode = (pkgName != null && !pkgName.trim().isEmpty()) ? ("pkg:" + pkgName.trim()) : "share";
+            sharePdf(htmlContent, fileName, mode, "", subject, bodyText);
+        }
+
+        @JavascriptInterface
+        public void shareTextToPackage(final String pkgName, final String subject, final String text) {
+            runOnUiThread(() -> {
+                try {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    if (subject != null && !subject.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, subject);
+                    send.putExtra(Intent.EXTRA_TEXT, text != null ? text : "");
+                    if (pkgName != null && !pkgName.trim().isEmpty()) {
+                        send.setPackage(pkgName.trim());
+                        try {
+                            startActivity(send);
+                            return;
+                        } catch (Exception ignored) {
+                            send.setPackage(null);
+                        }
+                    }
+                    startActivity(Intent.createChooser(send, "Partager via une application"));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Aucune application compatible", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openExternalAction(final String type, final String target, final String subject, final String body) {
+            runOnUiThread(() -> {
+                try {
+                    String t = type != null ? type.toLowerCase().trim() : "";
+                    String tgt = target != null ? target.trim() : "";
+                    if ("tel".equals(t)) {
+                        startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + tgt)));
+                        return;
+                    }
+                    if ("sms".equals(t)) {
+                        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + tgt));
+                        if (body != null && !body.isEmpty()) i.putExtra("sms_body", body);
+                        startActivity(i);
+                        return;
+                    }
+                    if ("mailto".equals(t)) {
+                        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + tgt));
+                        if (subject != null && !subject.isEmpty()) i.putExtra(Intent.EXTRA_SUBJECT, subject);
+                        if (body != null && !body.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, body);
+                        startActivity(Intent.createChooser(i, "Envoyer un Email"));
+                        return;
+                    }
+                    if ("maps".equals(t) || "geo".equals(t)) {
+                        Uri gUri = Uri.parse("geo:0,0?q=" + Uri.encode(tgt.isEmpty() ? "Zone Industrielle Sidi Khettab, Relizane, Algeria" : tgt));
+                        Intent mapI = new Intent(Intent.ACTION_VIEW, gUri);
+                        try { startActivity(mapI); return; } catch (Exception ignored) {}
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(tgt))));
+                        return;
+                    }
+                    if (!tgt.isEmpty()) {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(tgt)));
+                    }
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Application indisponible", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+    }
+
+    private static String jsonEsc(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "").replace("\t", " ");
     }
 
     private String resolveWhatsAppPackage(PackageManager pm, String pref) {
@@ -760,6 +924,19 @@ public class MainActivity extends Activity {
         if (bodyText != null && !bodyText.isEmpty()) base.putExtra(Intent.EXTRA_TEXT, bodyText);
 
         PackageManager pm = getPackageManager();
+        if (mode != null && mode.startsWith("pkg:") && mode.length() > 4) {
+            String targetPkg = mode.substring(4).trim();
+            if (!targetPkg.isEmpty()) {
+                base.setPackage(targetPkg);
+                grantUriPermission(targetPkg, pdfUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    startActivity(base);
+                    return;
+                } catch (Exception ignored) {
+                    base.setPackage(null);
+                }
+            }
+        }
         if (mode != null && mode.startsWith("whatsapp")) {
             if (bodyText != null && !bodyText.trim().isEmpty()) {
                 try {

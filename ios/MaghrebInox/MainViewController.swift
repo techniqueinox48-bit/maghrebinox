@@ -58,10 +58,33 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
         return "none"
     }
 
+    private func detectInstalledAppsJson() -> String {
+        let catalog: [(String, String, String, String, String)] = [
+            ("wa", "WhatsApp", "com.whatsapp", "msg", "whatsapp://send"),
+            ("w4b", "WhatsApp Business", "com.whatsapp.w4b", "msg", "whatsapp-business://send"),
+            ("tg", "Telegram", "org.telegram.messenger", "msg", "tg://"),
+            ("viber", "Viber", "com.viber.voip", "msg", "viber://"),
+            ("gmail", "Gmail", "com.google.android.gm", "mail", "googlegmail://"),
+            ("outlook", "Microsoft Outlook", "com.microsoft.office.outlook", "mail", "ms-outlook://"),
+            ("gdrive", "Google Drive", "com.google.android.apps.docs", "cloud", "googledrive://"),
+            ("gsheets", "Google Sheets", "com.google.android.apps.docs.editors.sheets", "office", "googlesheets://"),
+            ("gdocs", "Google Docs", "com.google.android.apps.docs.editors.docs", "office", "googledocs://"),
+            ("excel", "Microsoft Excel", "com.microsoft.office.excel", "office", "ms-excel://"),
+            ("maps", "Google Maps", "com.google.android.apps.maps", "tools", "comgooglemaps://")
+        ]
+        var parts: [String] = []
+        for (id, name, pkg, cat, scheme) in catalog {
+            let inst = URL(string: scheme).map { UIApplication.shared.canOpenURL($0) } ?? false
+            parts.append("{\"id\":\"\(id)\",\"name\":\"\(name)\",\"pkg\":\"\(pkg)\",\"cat\":\"\(cat)\",\"installed\":\(inst ? "true" : "false"),\"pdf\":true}")
+        }
+        return "[" + parts.joined(separator: ",") + "]"
+    }
+
     private func buildIosBridgeScript() -> String {
         let waStatus = detectWhatsAppStatus()
-        let appVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.39"
-        let buildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "40") ?? 40
+        let appsJson = detectInstalledAppsJson().replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+        let appVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.44"
+        let buildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "45") ?? 45
         return """
         (function(){
           if(window.AndroidBridge) return;
@@ -76,6 +99,11 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
             showSystemNotification: function(title, body, tag){ post('showSystemNotification', {title: String(title||'Maghreb Inox'), body: String(body||''), tag: String(tag||'')}); },
             printHtml: function(html, jobName){ post('printHtml', {html: String(html||''), jobName: String(jobName||'MaghrebInox')}); },
             sharePdf: function(html, fileName, mode, target, subject, bodyText){ post('sharePdf', {html: String(html||''), fileName: String(fileName||'Document.pdf'), mode: String(mode||'share'), target: String(target||''), subject: String(subject||''), bodyText: String(bodyText||'')}); },
+            sharePdfToPackage: function(html, fileName, pkgName, subject, bodyText){ post('sharePdf', {html: String(html||''), fileName: String(fileName||'Document.pdf'), mode: 'share', target: '', subject: String(subject||''), bodyText: String(bodyText||'')}); },
+            shareTextToPackage: function(pkgName, subject, text){ post('shareText', {subject: String(subject||''), text: String(text||'')}); },
+            getInstalledApps: function(){ return '\(appsJson)'; },
+            launchApp: function(pkg, fallbackUrl){ post('launchApp', {pkg: String(pkg||''), fallbackUrl: String(fallbackUrl||'')}); return true; },
+            openExternalAction: function(type, target, subject, body){ post('openExternalAction', {type: String(type||''), target: String(target||''), subject: String(subject||''), body: String(body||'')}); },
             renderPdfBase64: function(html, fileName){ post('renderPdfBase64', {html: String(html||''), fileName: String(fileName||'Document.pdf')}); },
             saveAndShareFile: function(content, fileName, mimeType){ post('saveAndShareFile', {content: String(content||''), fileName: String(fileName||'export.txt'), mimeType: String(mimeType||'text/plain')}); },
             shareText: function(subject, text){ post('shareText', {subject: String(subject||''), text: String(text||'')}); },
@@ -190,6 +218,44 @@ final class MainViewController: UIViewController, WKScriptMessageHandler, WKNavi
         case "openUri":
             if let str = body["url"] as? String, let url = URL(string: str) {
                 UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            }
+        case "launchApp":
+            let pkg = (body["pkg"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let fb = (body["fallbackUrl"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let schemeMap: [String: String] = [
+                "com.whatsapp": "whatsapp://",
+                "com.whatsapp.w4b": "whatsapp-business://",
+                "org.telegram.messenger": "tg://",
+                "com.viber.voip": "viber://",
+                "com.google.android.gm": "googlegmail://",
+                "com.microsoft.office.outlook": "ms-outlook://",
+                "com.google.android.apps.docs": "googledrive://",
+                "com.google.android.apps.docs.editors.sheets": "googlesheets://",
+                "com.google.android.apps.docs.editors.docs": "googledocs://",
+                "com.microsoft.office.excel": "ms-excel://",
+                "com.google.android.apps.maps": "comgooglemaps://",
+                "com.google.android.calendar": "calshow://"
+            ]
+            if let sc = schemeMap[pkg], let u = URL(string: sc), UIApplication.shared.canOpenURL(u) {
+                UIApplication.shared.open(u, options: [:], completionHandler: nil)
+            } else if let u = URL(string: fb), !fb.isEmpty {
+                UIApplication.shared.open(u, options: [:], completionHandler: nil)
+            }
+        case "openExternalAction":
+            let t = (body["type"] as? String ?? "").lowercased()
+            let tgt = (body["target"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let subj = (body["subject"] as? String ?? "").addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+            let btxt = (body["body"] as? String ?? "").addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+            var raw = tgt
+            if t == "tel" { raw = "tel:\(tgt)" }
+            else if t == "sms" { raw = "sms:\(tgt)\(btxt.isEmpty ? "" : "&body=\(btxt)")" }
+            else if t == "mailto" { raw = "mailto:\(tgt)?subject=\(subj)&body=\(btxt)" }
+            else if t == "maps" || t == "geo" {
+                let q = (tgt.isEmpty ? "Zone Industrielle Sidi Khettab, Relizane, Algeria" : tgt).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+                raw = "https://maps.google.com/?q=\(q)"
+            }
+            if let u = URL(string: raw) {
+                UIApplication.shared.open(u, options: [:], completionHandler: nil)
             }
         case "openWhatsAppChat":
             let phone = (body["phone"] as? String ?? "").filter { $0.isNumber }

@@ -1,9 +1,23 @@
-// Google Apps Script v2.1 — Maghreb Inox (Bidirectionnel 2-sens : App <-> Google Sheets + Liaison Directe Utilisateurs)
+// Google Apps Script v3.0 — Maghreb Inox (Sheets 2-sens + Utilisateurs + Google Drive Directeur)
 // Installation : Google Sheet -> Extensions -> Apps Script -> Coller ce code -> Enregistrer
-// Puis : Déployer -> Nouveau déploiement -> Application Web -> Exécuter en tant que : Moi / Qui a accès : Tout le monde
-// Copiez l'URL se terminant par /exec et collez-la dans l'application (bouton GS).
+// Puis : Déployer -> Nouveau déploiement -> Application Web -> Exécuter en tant que : Moi (Directeur) / Qui a accès : Tout le monde
+// Lors du premier déploiement, autorisez Google Sheets ET Google Drive sur le compte Google du Directeur.
+// Copiez l'URL se terminant par /exec et collez-la dans l'application (GS / Drive Directeur).
 
 const TOKEN = ''; // Optionnel : identique au champ "Token secret" dans l'app
+const DRIVE_ROOT_NAME = 'Maghreb Inox — Archives Directeur';
+const DRIVE_FOLDER_ID = ''; // Optionnel : ID d'un dossier Google Drive existant du Directeur
+const DRIVE_ADMIN_KEY = ''; // Optionnel : code PIN supplémentaire réservé au Directeur
+
+const DRIVE_CATS = {
+  proforma: '01_Factures_Proforma',
+  of:       '02_Ordres_Fabrication',
+  rapport:  '03_Rapports_Production',
+  cq:       '04_Fiches_Controle_Qualite',
+  commande: '05_Commandes_BL',
+  stock:    '06_Exports_Stock',
+  divers:   '07_Documents_Divers'
+};
 
 const TAB_DEFS = {
   bob:  { name: 'STOCK BOBINE',       headers: ['CODE', 'N° BOBINE', 'POIDS (kg)', 'EP (mm)', 'LARG (mm)', 'NUANCE', 'LONG (m)', 'Ø EXT', 'Ø INT'] },
@@ -29,7 +43,9 @@ function doGet(e) {
       const usrTab = findUsersTab();
       return jsonOut({
         ok: true,
-        status: 'Maghreb Inox Apps Script v2.1 actif',
+        version: '3.0',
+        status: 'Maghreb Inox Apps Script v3.0 actif (Sheets + Drive Directeur)',
+        driveSupported: true,
         sheetName: ss.getName(),
         sheetId: ss.getId(),
         tabs: ss.getSheets().map(s => s.getName()),
@@ -39,7 +55,10 @@ function doGet(e) {
     }
     if (p.action === 'pull') return jsonOut({ ok: true, tabs: readAllTabs() });
     if (p.action === 'pullUsers') return jsonOut({ ok: true, usr: readUsersTab() });
-    return jsonOut({ ok: true, status: 'Maghreb Inox Apps Script v2.1 actif' });
+    if (p.action === 'drivePing') return jsonOut(drivePingDirector(p));
+    if (p.action === 'driveList') return jsonOut(listDirectorDriveFiles(p));
+    if (p.action === 'driveInit') return jsonOut(initDirectorDriveFolders(p));
+    return jsonOut({ ok: true, version: '3.0', driveSupported: true, status: 'Maghreb Inox Apps Script v3.0 actif' });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   }
@@ -49,6 +68,9 @@ function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (TOKEN && body.token !== TOKEN) return jsonOut({ ok: false, error: 'Token invalide' });
+    if (body.action === 'driveInit') return jsonOut(initDirectorDriveFolders(body));
+    if (body.action === 'driveUpload') return jsonOut(uploadToDirectorDrive(body));
+    if (body.action === 'driveDelete') return jsonOut(deleteDirectorDriveFile(body));
     if (body.action === 'initSheets') {
       const created = initAllTabs(body.users || []);
       return jsonOut({ ok: true, created, tabs: SpreadsheetApp.getActiveSpreadsheet().getSheets().map(s => s.getName()) });
@@ -412,4 +434,169 @@ function readAllTabs() {
   if (usr.length) out.usr = usr;
 
   return out;
+}
+
+// =========================================================================
+// GOOGLE DRIVE DIRECTEUR — Stockage direct des documents (Directeur uniquement)
+// =========================================================================
+
+function checkDirectorDriveAuth(req) {
+  const role = String((req && req.actorRole) || '').trim().toLowerCase();
+  if (role !== 'adm') {
+    return { ok: false, error: 'Accès Google Drive strictement réservé au Directeur Général uniquement' };
+  }
+  if (DRIVE_ADMIN_KEY && String((req && req.driveKey) || '').trim() !== DRIVE_ADMIN_KEY) {
+    return { ok: false, error: 'Code PIN Drive Directeur invalide' };
+  }
+  return { ok: true };
+}
+
+function cleanDriveFolderId(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const m = s.match(/\/folders\/([a-zA-Z0-9_-]{10,})/) || s.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+  return m ? m[1] : s;
+}
+
+function getOrCreateDirectorRoot(customFolderId) {
+  const fid = cleanDriveFolderId(customFolderId) || cleanDriveFolderId(DRIVE_FOLDER_ID);
+  if (fid) {
+    try {
+      const f = DriveApp.getFolderById(fid);
+      if (f && !f.isTrashed()) return f;
+    } catch (e) {
+      throw new Error('Dossier Google Drive introuvable ou non autorisé (ID: ' + fid + ')');
+    }
+  }
+  const it = DriveApp.getRootFolder().getFoldersByName(DRIVE_ROOT_NAME);
+  if (it.hasNext()) return it.next();
+  return DriveApp.getRootFolder().createFolder(DRIVE_ROOT_NAME);
+}
+
+function getOrCreateDriveSubfolder(root, cat) {
+  const key = String(cat || 'divers').toLowerCase().trim();
+  const subName = DRIVE_CATS[key] || DRIVE_CATS.divers;
+  const it = root.getFoldersByName(subName);
+  if (it.hasNext()) return it.next();
+  return root.createFolder(subName);
+}
+
+function initDirectorDriveFolders(req) {
+  const auth = checkDirectorDriveAuth(req);
+  if (!auth.ok) return auth;
+  const root = getOrCreateDirectorRoot(req && req.folderId);
+  const subfolders = [];
+  Object.keys(DRIVE_CATS).forEach(k => {
+    const sf = getOrCreateDriveSubfolder(root, k);
+    subfolders.push({ cat: k, name: sf.getName(), id: sf.getId(), url: sf.getUrl() });
+  });
+  return {
+    ok: true,
+    folderId: root.getId(),
+    folderName: root.getName(),
+    folderUrl: root.getUrl(),
+    subfolders
+  };
+}
+
+function drivePingDirector(req) {
+  const auth = checkDirectorDriveAuth(req);
+  if (!auth.ok) return auth;
+  const res = initDirectorDriveFolders(req);
+  if (!res.ok) return res;
+  let totalFiles = 0;
+  res.subfolders.forEach(sf => {
+    try {
+      const it = DriveApp.getFolderById(sf.id).getFiles();
+      while (it.hasNext()) { it.next(); totalFiles++; }
+    } catch (e) {}
+  });
+  res.fileCount = totalFiles;
+  res.status = 'Google Drive Directeur connecté (' + res.folderName + ')';
+  return res;
+}
+
+function uploadToDirectorDrive(body) {
+  const auth = checkDirectorDriveAuth(body);
+  if (!auth.ok) return auth;
+  const b64 = String(body.base64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+  if (!b64) return { ok: false, error: 'Contenu du document vide (base64 manquant)' };
+  const rawName = String(body.fileName || ('Document_MaghrebInox_' + Date.now() + '.pdf')).trim();
+  const safeName = rawName.replace(/[\\/:*?"<>|]+/g, '_');
+  const mime = String(body.mimeType || 'application/pdf').trim();
+  const bytes = Utilities.base64Decode(b64);
+  const blob = Utilities.newBlob(bytes, mime, safeName);
+  const root = getOrCreateDirectorRoot(body.folderId);
+  const sub = getOrCreateDriveSubfolder(root, body.category);
+  const file = sub.createFile(blob);
+  const actor = String(body.actor || 'Directeur').trim();
+  const desc = String(body.description || 'Archive Maghreb Inox').trim();
+  file.setDescription('SARL MAGHREB INOX | ' + desc + ' | Archivé par: ' + actor + ' | ' + new Date().toISOString());
+  return {
+    ok: true,
+    fileId: file.getId(),
+    name: file.getName(),
+    url: file.getUrl(),
+    downloadUrl: 'https://drive.google.com/uc?export=download&id=' + file.getId(),
+    category: String(body.category || 'divers'),
+    folderName: sub.getName(),
+    folderUrl: sub.getUrl(),
+    rootId: root.getId(),
+    rootUrl: root.getUrl(),
+    size: file.getSize(),
+    mimeType: file.getMimeType(),
+    savedAt: new Date().toISOString()
+  };
+}
+
+function listDirectorDriveFiles(req) {
+  const auth = checkDirectorDriveAuth(req);
+  if (!auth.ok) return auth;
+  const root = getOrCreateDirectorRoot(req && req.folderId);
+  const filterCat = String((req && req.cat) || '').toLowerCase().trim();
+  const limit = Math.min(100, Math.max(10, Number(req && req.limit) || 60));
+  const files = [];
+  const keys = (filterCat && DRIVE_CATS[filterCat]) ? [filterCat] : Object.keys(DRIVE_CATS);
+  keys.forEach(k => {
+    const subName = DRIVE_CATS[k];
+    const sit = root.getFoldersByName(subName);
+    if (!sit.hasNext()) return;
+    const sf = sit.next();
+    const fit = sf.getFiles();
+    while (fit.hasNext()) {
+      const f = fit.next();
+      if (f.isTrashed()) continue;
+      files.push({
+        id: f.getId(),
+        name: f.getName(),
+        cat: k,
+        folderName: subName,
+        size: f.getSize(),
+        mimeType: f.getMimeType(),
+        url: f.getUrl(),
+        downloadUrl: 'https://drive.google.com/uc?export=download&id=' + f.getId(),
+        desc: f.getDescription() || '',
+        createdAt: f.getDateCreated().toISOString()
+      });
+    }
+  });
+  files.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  return {
+    ok: true,
+    folderId: root.getId(),
+    folderName: root.getName(),
+    folderUrl: root.getUrl(),
+    total: files.length,
+    files: files.slice(0, limit)
+  };
+}
+
+function deleteDirectorDriveFile(body) {
+  const auth = checkDirectorDriveAuth(body);
+  if (!auth.ok) return auth;
+  const fid = String(body.fileId || '').trim();
+  if (!fid) return { ok: false, error: 'fileId manquant' };
+  const f = DriveApp.getFileById(fid);
+  f.setTrashed(true);
+  return { ok: true, trashed: true, fileId: fid };
 }

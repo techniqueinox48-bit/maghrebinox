@@ -28,8 +28,17 @@
 		<string>whatsapp-business</string>
 		<string>mailto</string>
 		<string>tel</string>
+		<string>sms</string>
 		<string>tg</string>
 		<string>viber</string>
+		<string>googledrive</string>
+		<string>googlesheets</string>
+		<string>googledocs</string>
+		<string>googlegmail</string>
+		<string>ms-outlook</string>
+		<string>ms-excel</string>
+		<string>comgooglemaps</string>
+		<string>calshow</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
